@@ -3,6 +3,10 @@
 This roadmap focuses on the runtime and execution speed. It does not propose
 language-syntax changes.
 
+For the longer-horizon Truffle-style self-optimizing AST and partial
+evaluation design, see `truffle-self-optimizing-ast.md` in this folder.
+Its first step is the cross-language benchmark (Sard vs Lua vs Python).
+
 The implementation should avoid two approaches:
 
 1. Do not rely on global object pooling. Recycling mutable objects makes the
