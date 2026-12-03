@@ -28,4 +28,16 @@
 
 ## TODO
 
-* (language feature list complete — see Done; next steps are engine/demos work)
+* `type(x)` introspection (returns type-name string)
+* args / argv (command-line parameters as string array)
+* try / catch (+ throw later)
+* import "file.sard" (once per file) + run("file.sard") (fresh scope each time)
+* String toolbox: upper, lower, trim, split, join, replace, find, contains
+* String interpolation: `"Hello, {name}"` with `{{`/`}}` escapes
+* Ranges for `for`: `for (1..10, i)`
+* REPL mode (no file argument) and stdin scripting (`sard -` or piped input)
+* try/finally (after try/catch)
+
+## Later - external addon (kept out of core for sandboxing)
+
+* File I/O for scripts (read/write/lines, JSON) - host addon, not built in

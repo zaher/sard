@@ -1778,6 +1778,7 @@ The following are callable objects provided by the runtime:
 | `continue` | Skips the rest of the current loop iteration and starts the next one (not reserved) |
 | `exit` | Exits the current callable with an optional return value (not reserved) |
 | `len` | Returns the length of an array or string |
+| `type` | Returns the type name of a value as a string (`none`, `integer`, `number`, `string`, `boolean`, `color`, `currency`, `date`, `array`, `object`) |
 | `now` | Returns the current date/time as a `date` value |
 | `timestamp` | Returns the current Unix timestamp as an `integer` |
 | `sleep` | Pauses execution for the specified number of milliseconds |

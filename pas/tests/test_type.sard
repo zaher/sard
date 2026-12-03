@@ -1,0 +1,18 @@
+// type(x) introspection.
+print(type(5))            // integer
+print(type(5.5))          // number
+print(type("hi"))         // string
+print(type(true))         // boolean
+print(type(none))         // none
+print(type(nosuch_yet))   // none (undefined names read as none)
+print(type([1, 2]))       // array
+print(type(#ff0000))      // color
+print(type($5))           // currency
+print(type(0t20261203))   // date
+point : {
+    x = 0
+}
+print(type(~point))       // object
+add : (a, b) { = a + b }
+print(type(add))          // object (callables are objects)
+print(type(none) = "none") // true - comparisons work

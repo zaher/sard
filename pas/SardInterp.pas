@@ -91,6 +91,7 @@ begin
   RegisterBuiltin('continue',  @BuiltInContinue);
   RegisterBuiltin('exit',      @BuiltInExit);
   RegisterBuiltin('len',       @BuiltInLen);
+  RegisterBuiltin('type',      @BuiltInType);
   RegisterBuiltin('now',       @BuiltInNow);
   RegisterBuiltin('timestamp', @BuiltInTimestamp);
   RegisterBuiltin('sleep',     @BuiltInSleep);

@@ -604,8 +604,10 @@ Both forms also accept parentheses: `break()` and `continue()`. They affect only
 |--------|-------------|
 | `print` | Print arguments to output |
 | `len` | Length of array or string |
+| `type` | Type name of a value as a string (`integer`, `string`, `array`, ...) |
 | `now` | Current date/time as `date` |
 | `timestamp` | Current Unix timestamp as `integer` |
+| `namespace` / `extend` | Create / grow a namespace object with a named block |
 | `if` / `while` / `loop` / `for` | Control flow constructs |
 | `break` | Terminate the nearest enclosing loop |
 | `continue` | Skip the rest of the current loop iteration |
@@ -615,6 +617,7 @@ Both forms also accept parentheses: `break()` and `continue()`. They affect only
 arr = [10, 20, 30];
 print(len(arr));       // 3
 print(len("hello"));   // 5
+print(type(arr));      // array
 print(now);            // current date/time
 print(timestamp);      // current Unix timestamp
 ```

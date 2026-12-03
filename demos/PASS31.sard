@@ -1,0 +1,10 @@
+// type() introspection
+print(type(42))           // integer
+print(type(3.14))         // number
+print(type("sard"))       // string
+print(type(none))         // none
+print(type([1, 2]))       // array
+print(type(0t20261203))   // date
+if (type(42) = "integer") {
+    print("ok")           // ok
+}

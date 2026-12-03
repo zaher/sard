@@ -22,6 +22,7 @@ function BuiltInBreak(Interp: TObject; Scope: TSardValue; Args: TSardValueArray;
 function BuiltInContinue(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
 function BuiltInExit(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
 function BuiltInLen(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
+function BuiltInType(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
 function BuiltInNow(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
 function BuiltInTimestamp(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
 function BuiltInSleep(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
@@ -613,6 +614,23 @@ begin
     Result.Release;
     raise ESardError.CreateFmt('len requires an array or string, got %s', [Arg.KindName]);
   end;
+end;
+
+{ type(x) - the type name of a value as a string:
+  none, integer, number, string, boolean, color, currency, date, array, object. }
+function BuiltInType(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
+var
+  InterpObj: TSardRuntime;
+begin
+  InterpObj := TSardRuntime(Interp);
+  if Length(Args) <> 1 then
+    raise ESardError.Create('type requires one argument');
+  Result := InterpObj.NewValue;
+  Result.Kind := vkString;
+  if (Args[0] = nil) or (Args[0].Kind = vkNull) then
+    Result.StrValue := 'none'
+  else
+    Result.StrValue := Args[0].KindName;
 end;
 
 function BuiltInNow(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;

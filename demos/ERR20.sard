@@ -1,0 +1,3 @@
+// type() needs a value
+// ERROR: type requires one argument
+print(type())
