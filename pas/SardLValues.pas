@@ -362,7 +362,8 @@ begin
     literal cannot mutate x, so the existing value remains valid. }
   if (not IsIndexed) and (Node.Left.Kind = nkIdentifier) and
      (Existing <> nil) and (Existing.Kind = vkInteger) and
-     (Existing.RefCount = 1) and (Existing.DeclaredType = '') and
+     (Existing.RefCount = 1) and
+     ((Existing.DeclaredType = '') or (Existing.DeclaredType = 'integer')) and
      (Node.Right <> nil) and (Node.Right.Kind = nkBinary) and
      ((Node.Right.Op = '+') or (Node.Right.Op = '-')) and
      (Node.Right.Left <> nil) and (Node.Right.Left.Kind = nkIdentifier) and
@@ -427,13 +428,17 @@ begin
     end
     else
     begin
-      { Coerce to declared type if the existing variable has one }
+      { Coerce to declared type if the existing variable has one. The
+        declared type lives for the variable's lifetime, so carry it over
+        to the stored value; CoerceValue always returns a fresh (never
+        shared-singleton) object, so it is safe to set it. }
       if (Existing <> nil) and (Existing.DeclaredType <> '') then
       begin
         TargetType := Existing.DeclaredType;
         Coerced := Runtime.CoerceValue(Value, TargetType);
         Value.Release;
         Value := Coerced;
+        Value.DeclaredType := TargetType;
       end;
 
       { Store value. }

@@ -1,0 +1,26 @@
+// Strict typed variables keep their declared type for their lifetime
+// (GRAMMAR.md 3.1). Incompatible values raise a runtime error (see ERR13).
+
+x : integer
+x = "10"              // auto-cast: string -> integer
+print(x + 5)          // 15
+print(x == integer)   // true
+x = 20
+print(x)              // 20
+x = "30"
+print(x)              // 30
+x = 9.9
+print(x)              // 9 (number -> integer truncates)
+
+y : number = 1
+y = "2.5"             // auto-cast: string -> number
+print(y * 2)          // 5
+print(y == number)    // true
+
+b : boolean = 0
+b = 7                 // non-zero -> true
+print(b)
+
+n = 1                 // untyped: free to change types
+n = "test"
+print(n)              // test

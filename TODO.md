@@ -27,7 +27,7 @@
 * Inherited object/extend
 
 * Continue implemented for `while`, `loop`, and `for`.
-* ERR demos that run clean (exit 0): ERR04 (`+ 2` on its own line is a valid unary-plus statement), ERR11 (the erroring lines are commented out), ERR13 (strict `x : integer` does not reject `"test"` — fix runtime type enforcement or the demo). ERR10 is valid by design (shadowing non-reserved built-ins).
+--* Strict typed vars keep their type for life: `x : integer` now rejects `"test"` even after a coerced `x = "10"` (ERR13 fixed; see test_strict_typed). ERR04 uses `* 2` (`+ 2` is a valid unary-plus statement); ERR11 out-of-bounds line enabled. ERR10 stays valid by design (shadowing non-reserved built-ins).
 
 * Graph rebuilt after `.graphifyignore` exclusions; generated ANTLR and backup hubs are gone.
 * Interpreter split complete: see `doc/interpreter-modules.md`.
