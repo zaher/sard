@@ -24,8 +24,8 @@
 * Overloaded params
 * Namespace, extend namespace
 * Inherited object/extend
-*
-* Continue (while, for, loop)
+
+* Continue implemented for `while`, `loop`, and `for`.
 
 * Graph rebuilt after `.graphifyignore` exclusions; generated ANTLR and backup hubs are gone.
 * Interpreter split complete: see `doc/interpreter-modules.md`.

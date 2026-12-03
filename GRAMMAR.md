@@ -1332,7 +1332,7 @@ a = (--b) = c   // Same as above - prefix dec, comparison, assign to a
 return-statement     := "=" expression statement-term
 ```
 
-Sets the block's return value. **Does NOT terminate execution** — subsequent statements continue to run. The last executed return statement determines the block's value. For early exit from a block, use `break` (if defined by addon, see §9.4). To return early from the current callable (like Pascal's `Exit` or C's `return`), use the built-in `exit(value)` callable (see §9.4). The semicolon is optional at end of line; return/newline acts as statement terminator.
+Sets the block's return value. **Does NOT terminate execution** — subsequent statements continue to run. The last executed return statement determines the block's value. Use `exit(value)` to terminate the current callable or top-level block immediately (see §9.4). The semicolon is optional at end of line; return/newline acts as statement terminator.
 
 At the statement level, a bare `= expression` (without a left-hand side) is parsed as a block return. This is unambiguous because assignment requires an `lvalue` on the left.
 
@@ -1578,7 +1578,8 @@ The following are callable objects provided by the runtime:
 | `for` | Iterate over array or string elements |
 | `else` | Used with `if` for alternative branch |
 | `negate` | Numeric negation (callable version) |
-| `break` | Exits from loop or block (runtime-defined via addons, not reserved) |
+| `break` | Terminates the nearest enclosing `while`, `loop`, or `for` (not reserved) |
+| `continue` | Skips the rest of the current loop iteration and starts the next one (not reserved) |
 | `exit` | Exits the current callable with an optional return value (not reserved) |
 | `len` | Returns the length of an array or string |
 | `now` | Returns the current date/time as a `date` value |
@@ -1588,7 +1589,7 @@ The following are callable objects provided by the runtime:
 
 **Note on `else`**: `else` serves a dual role. Syntactically, `else { ... }` is parsed as a **named block** that is passed by name to the preceding callable (e.g., `if`, `while`). At the same time, `else` exists as a built-in callable object in the root scope, which is the default handler that `if` and `while` delegate to when evaluating the alternate branch. Overriding the `else` object changes the behavior of `else` blocks across all constructs.
 
-**Note:** `break` is not a reserved word and is not built into the core language. It is declared at runtime by addons and can be shadowed by local declarations or replaced with custom implementations.
+**Note:** `break` and `continue` are built-in callable objects, not reserved words. The parser accepts them as bare statements as well as `break()` and `continue()`. They can be shadowed by local declarations, but doing so prevents the corresponding loop-control behavior at that scope.
 
 **Note:** `exit` is also not a reserved word. It is provided as a built-in callable object by the runtime and can be shadowed by local declarations like any other identifier.
 
@@ -1778,6 +1779,7 @@ while (n < 10) {
 - With else: `while (condition) { body } else { alt }` - else runs if condition initially false
 - **Endless loop:** `while { body }` - block-only form creates an endless loop (condition always true)
 - **Valid:** `while (cond) { } else { }` — `else` is the named block; runs if condition is initially false
+- `break` terminates the loop; `continue` skips the rest of the current body and re-evaluates the condition.
 
 **Style Note:** Control flow statements ending with a `}` block conventionally omit the trailing semicolon — the closing brace visually terminates the statement. The grammar accepts semicolons after all statements, but they are typically omitted for readability when a block concludes the statement.
 
@@ -1844,7 +1846,7 @@ loop() {
 - The `count` expression is evaluated once, before the first iteration.
 - With a count, the body block is executed exactly that many times. A negative or zero count causes the body to be skipped.
 - Without a count (`loop { ... }` or `loop() { ... }`), the loop runs endlessly until `break` is called.
-- `break` can be used to exit the loop early.
+- `break` exits the loop. `continue` skips the rest of the current body and begins the next iteration.
 
 ```sard
 // Count up with loop
@@ -1905,7 +1907,7 @@ for(collection, value) {
 - For arrays, the body is executed once for each element, with the loop variable bound to a copy of that element.
 - For strings, the body is executed once for each character, with the loop variable bound to a one-character string.
 - A zero-length array or empty string causes the body to be skipped.
-- `break` can be used to exit the loop early.
+- `break` exits the loop. `continue` skips the rest of the current element's body and advances to the next element.
 - Passing any other type raises a runtime error.
 
 ```sard
@@ -1943,31 +1945,36 @@ for([1, 2, 3, 4, 5], v) {
 
 #### `break`
 
-`break` is a callable object (not a reserved word) that can be defined at runtime via addons. It terminates the current loop or exits from the current block, allowing for early exit from control flow structures.
-
-**Note:** Since `break` is not a reserved word, it can be shadowed by local declarations or replaced by addons. The default implementation (if provided by an addon) allows breaking out of loops and blocks.
+`break` is a built-in callable object (not a reserved word) that terminates the nearest enclosing `while`, `loop`, or `for`. It takes no arguments and can be written as `break` or `break()`. Using it outside an active loop raises `break outside loop`.
 
 ```sard
-// Example usage if break is defined by an addon
-i = 0;
-while (i < 100) {
-    if (i = 50) {
-        break;        // exit the loop early (no parentheses needed)
-    };
-    print(i);
-    i++;
+for([1, 2, 3, 4, 5], v) {
+    if (v = 3) {
+        break       // stop the loop; execution continues after it
+    }
+    print(v)
 }
-
-// Can also be used to exit from a block early
-result = {
-    if (some_condition) {
-        break;        // exit from the outer block (no parentheses needed)
-    };
-    = calculate_value();
-};
+// Output: 1, 2
 ```
 
-**Implementation Note:** Addons can define `break` as a callable object that, when invoked, signals the interpreter to unwind the execution stack until the nearest enclosing loop or block boundary. The exact semantics (e.g., whether it accepts an argument to return a value) are defined by the addon implementation.
+In nested loops, `break` affects only the innermost loop. Use `exit(value)` to terminate a callable or block early.
+
+#### `continue`
+
+`continue` is a built-in callable object (not a reserved word) that skips the rest of the current loop body and starts the loop's next iteration. It takes no arguments and can be written as `continue` or `continue()`. Using it outside an active loop raises `continue outside loop`.
+
+```sard
+out = []
+for([1, 2, 3, 4], v) {
+    if (v = 3) {
+        continue    // omit only 3
+    }
+    out = out + [v]
+}
+print(out)          // [1, 2, 4]
+```
+
+For `while`, control passes back to the condition check. For counted `loop`, it advances to the next count. For `for`, it advances to the next array element or character. In nested loops, `continue` affects only the innermost loop.
 
 #### `exit`
 

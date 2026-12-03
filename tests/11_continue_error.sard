@@ -1,0 +1,2 @@
+// Regression: continue is a runtime error outside an active loop.
+continue

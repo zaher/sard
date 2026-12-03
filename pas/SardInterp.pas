@@ -16,6 +16,7 @@ type
   private
     FRoot: TSardValue;
     FBreakDepth: Integer;
+    FContinueDepth: Integer;
     FReturnValue: TSardValue;
     FHasReturn: Boolean;
     FExitValue: TSardValue;
@@ -48,6 +49,8 @@ type
     procedure SetNoAutoCall(Value: Boolean); override;
     function GetBreakDepth: Integer; override;
     procedure SetBreakDepth(Value: Integer); override;
+    function GetContinueDepth: Integer; override;
+    procedure SetContinueDepth(Value: Integer); override;
     function GetReturnValue: TSardValue; override;
     procedure SetReturnValue(Value: TSardValue); override;
     function GetHasReturn: Boolean; override;
@@ -68,6 +71,7 @@ begin
   FRoot := TSardValue.Create;
   FRoot.Kind := vkObject;
   FBreakDepth := 0;
+  FContinueDepth := 0;
   FReturnValue := nil;
   FHasReturn := False;
   FExitValue := nil;
@@ -85,6 +89,7 @@ begin
   RegisterBuiltin('loop',      @BuiltInLoop, [1]);
   RegisterBuiltin('for',       @BuiltInFor, [1]);
   RegisterBuiltin('break',     @BuiltInBreak);
+  RegisterBuiltin('continue',  @BuiltInContinue);
   RegisterBuiltin('exit',      @BuiltInExit);
   RegisterBuiltin('len',       @BuiltInLen);
   RegisterBuiltin('now',       @BuiltInNow);
@@ -124,6 +129,16 @@ end;
 procedure TInterpreter.SetBreakDepth(Value: Integer);
 begin
   FBreakDepth := Value;
+end;
+
+function TInterpreter.GetContinueDepth: Integer;
+begin
+  Result := FContinueDepth;
+end;
+
+procedure TInterpreter.SetContinueDepth(Value: Integer);
+begin
+  FContinueDepth := Value;
 end;
 
 function TInterpreter.GetReturnValue: TSardValue;

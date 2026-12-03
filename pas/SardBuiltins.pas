@@ -19,6 +19,7 @@ function BuiltInWhile(Interp: TObject; Scope: TSardValue; Args: TSardValueArray;
 function BuiltInLoop(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
 function BuiltInFor(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
 function BuiltInBreak(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
+function BuiltInContinue(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
 function BuiltInExit(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
 function BuiltInLen(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
 function BuiltInNow(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
@@ -125,6 +126,7 @@ var
   Ret: TSardValue;
   HasCondition: Boolean;
   LoopDepth: Integer;
+  LoopContinueDepth: Integer;
   BodyResult: TSardValue;
   InterpObj: TSardRuntime;
 
@@ -189,6 +191,8 @@ begin
 
   InterpObj.BreakDepth := InterpObj.BreakDepth + 1;
   LoopDepth := InterpObj.BreakDepth;
+  InterpObj.ContinueDepth := InterpObj.ContinueDepth + 1;
+  LoopContinueDepth := InterpObj.ContinueDepth;
   try
     while EvalCondition do
     begin
@@ -205,10 +209,14 @@ begin
       end;
       if InterpObj.HasReturn then Break;
       if InterpObj.HasExit then Break;
+      if InterpObj.ContinueDepth < LoopContinueDepth then
+        InterpObj.ContinueDepth := LoopContinueDepth;
     end;
   finally
     if InterpObj.BreakDepth >= LoopDepth then
       InterpObj.BreakDepth := InterpObj.BreakDepth - 1;
+    if InterpObj.ContinueDepth >= LoopContinueDepth then
+      InterpObj.ContinueDepth := InterpObj.ContinueDepth - 1;
   end;
 end;
 
@@ -223,6 +231,7 @@ var
   SavedReturn: TSardValue;
   SavedHasReturn: Boolean;
   LoopDepth: Integer;
+  LoopContinueDepth: Integer;
   BodyResult: TSardValue;
   CountObj: TSardValue;
   Coerced: TSardValue;
@@ -336,6 +345,8 @@ begin
 
   InterpObj.BreakDepth := InterpObj.BreakDepth + 1;
   LoopDepth := InterpObj.BreakDepth;
+  InterpObj.ContinueDepth := InterpObj.ContinueDepth + 1;
+  LoopContinueDepth := InterpObj.ContinueDepth;
   try
     if not CountKnown then
     begin
@@ -348,6 +359,8 @@ begin
         begin
           ExecuteBody(NewScopeObj);
           if BodyFinished then Break;
+          if InterpObj.ContinueDepth < LoopContinueDepth then
+            InterpObj.ContinueDepth := LoopContinueDepth;
           NewScopeObj.ClearMembers;
         end;
       finally
@@ -367,6 +380,8 @@ begin
           end;
           ExecuteBody(NewScopeObj);
           if BodyFinished then Break;
+          if InterpObj.ContinueDepth < LoopContinueDepth then
+            InterpObj.ContinueDepth := LoopContinueDepth;
           NewScopeObj.ClearMembers;
         end;
       finally
@@ -377,6 +392,8 @@ begin
     if IndexValue <> nil then IndexValue.Release;
     if InterpObj.BreakDepth >= LoopDepth then
       InterpObj.BreakDepth := InterpObj.BreakDepth - 1;
+    if InterpObj.ContinueDepth >= LoopContinueDepth then
+      InterpObj.ContinueDepth := InterpObj.ContinueDepth - 1;
   end;
 end;
 
@@ -389,6 +406,7 @@ var
   SavedReturn: TSardValue;
   SavedHasReturn: Boolean;
   LoopDepth: Integer;
+  LoopContinueDepth: Integer;
   BodyResult: TSardValue;
   Container: TSardValue;
   VarName: string;
@@ -463,6 +481,8 @@ begin
 
   InterpObj.BreakDepth := InterpObj.BreakDepth + 1;
   LoopDepth := InterpObj.BreakDepth;
+  InterpObj.ContinueDepth := InterpObj.ContinueDepth + 1;
+  LoopContinueDepth := InterpObj.ContinueDepth;
   try
     if Container.Kind = vkArray then
     begin
@@ -481,6 +501,8 @@ begin
             NewScopeObj.SetMember(VarName, ElemValue);
             ExecuteBody(NewScopeObj);
             if BodyFinished then Break;
+            if InterpObj.ContinueDepth < LoopContinueDepth then
+              InterpObj.ContinueDepth := LoopContinueDepth;
           finally
             ElemValue.Release;
           end;
@@ -506,6 +528,8 @@ begin
             NewScopeObj.SetMember(VarName, ElemValue);
             ExecuteBody(NewScopeObj);
             if BodyFinished then Break;
+            if InterpObj.ContinueDepth < LoopContinueDepth then
+              InterpObj.ContinueDepth := LoopContinueDepth;
           finally
             ElemValue.Release;
           end;
@@ -519,6 +543,8 @@ begin
   finally
     if InterpObj.BreakDepth >= LoopDepth then
       InterpObj.BreakDepth := InterpObj.BreakDepth - 1;
+    if InterpObj.ContinueDepth >= LoopContinueDepth then
+      InterpObj.ContinueDepth := InterpObj.ContinueDepth - 1;
   end;
 end;
 
@@ -531,6 +557,19 @@ begin
     InterpObj.BreakDepth := InterpObj.BreakDepth - 1
   else
     raise ESardError.Create('break outside loop');
+  Result := InterpObj.NewValue;
+  Result.Kind := vkNull;
+end;
+
+function BuiltInContinue(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
+var
+  InterpObj: TSardRuntime;
+begin
+  InterpObj := TSardRuntime(Interp);
+  if InterpObj.ContinueDepth > 0 then
+    InterpObj.ContinueDepth := InterpObj.ContinueDepth - 1
+  else
+    raise ESardError.Create('continue outside loop');
   Result := InterpObj.NewValue;
   Result.Kind := vkNull;
 end;

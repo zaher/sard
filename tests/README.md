@@ -8,13 +8,20 @@ has a matching `.expected` file containing its exact stdout.
 From the `pas/` directory:
 
 ```powershell
-New-Item -ItemType Directory -Force -Path lib\x86_64-win64 | Out-Null
-fpc -MObjFPC -Scghi -B -CX -O3 -Xs -XX -l -vewnhibq -vm5024 `
-    -Filib\x86_64-win64 -Fud:\lab\pascal\sard\pas\ `
+.\compile.cmd
+```
+
+The equivalent FPC invocation is:
+
+```cmd
+fpc -MObjFPC -Scghi -B -CX -O3 -Xs -XX -l -vewnhibq -vm5024 ^
+    -Filib\x86_64-win64 -Fud:\lab\pascal\sard\pas\ ^
     -FUlib\x86_64-win64 -FE. -osard.exe sard.lpr
 ```
 
-`pas\compile.cmd` does the same thing on Windows.
+The command must be run through `cmd`, or otherwise quoted carefully. PowerShell can
+split the final `.` in `-osard.exe` from the option, producing an extensionless
+`pas\sard` while leaving a stale `pas\sard.exe` in place.
 
 ## Run
 
@@ -57,6 +64,10 @@ Review the updated `.expected` files before committing them.
 - `07_builtins.sard` — `len`, `else if`, `while ... else`, and `exit`
 - `08_lvalues.sard` — member/index lvalues, prefix/postfix updates
 - `09_calls_objects.sard` — default/open parameters, object copy, references
+- `10_continue.sard` — `continue` in `while`, counted/endless `loop`, and
+  array/string `for`, including nested loops
+- `11_continue_error.sard` — `continue` outside a loop
+- `12_break_error.sard` — `break` outside a loop
 
 Keep these scripts deterministic: do not print `now`, `timestamp`, `clock`, or
 anything else that changes between runs.

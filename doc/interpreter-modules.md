@@ -34,7 +34,7 @@ changing Sard's observable behavior.
 | `SardTypes.pas` | Values, AST nodes, token kinds, errors, handler signature | RTL only |
 | `SardRuntimeAPI.pas` | Narrow abstract runtime class of interpreter services used by modules | `SardTypes` |
 | `SardOperators.pas` | Binary/unary operators, coercion, comparison, truthiness, immutable-kind helper | `SardTypes` |
-| `SardBuiltins.pas` | `print`, `if`, `while`, `loop`, `for`, `break`, `exit`, `len`, `now`, `timestamp`, `sleep`, `clock` | `SardTypes`, `SardOperators`, `SardRuntimeAPI` |
+| `SardBuiltins.pas` | `print`, `if`, `while`, `loop`, `for`, `break`, `continue`, `exit`, `len`, `now`, `timestamp`, `sleep`, `clock` | `SardTypes`, `SardOperators`, `SardRuntimeAPI` |
 | `SardLValues.pas` | Lvalue resolution, member/index access, array element and assignment helpers | `SardTypes`, `SardOperators`, `SardRuntimeAPI` |
 | `SardCalls.pas` | Callable invocation, closures, object construction/copy, references | `SardTypes`, `SardOperators`, `SardRuntimeAPI`, `SardLValues` |
 | `SardEval.pas` | Node dispatch, literals, identifiers, arrays, expression glue | `SardTypes`, `SardOperators`, `SardRuntimeAPI`, `SardLValues`, `SardCalls` |
@@ -232,13 +232,13 @@ lookup, and the small `TSardRuntime` overrides required by the extracted units.
 
 | Unit | Lines |
 |---|---:|
-| `SardInterp.pas` | 292 |
-| `SardRuntimeAPI.pas` | 54 |
+| `SardInterp.pas` | 307 |
+| `SardRuntimeAPI.pas` | 57 |
 | `SardOperators.pas` | 373 |
 | `SardLValues.pas` | 480 |
 | `SardCalls.pas` | 431 |
-| `SardEval.pas` | 593 |
-| `SardBuiltins.pas` | 627 |
+| `SardEval.pas` | 603 |
+| `SardBuiltins.pas` | 666 |
 
 ## Risks and guards
 

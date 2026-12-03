@@ -17,6 +17,8 @@ type
   protected
     function GetBreakDepth: Integer; virtual; abstract;
     procedure SetBreakDepth(Value: Integer); virtual; abstract;
+    function GetContinueDepth: Integer; virtual; abstract;
+    procedure SetContinueDepth(Value: Integer); virtual; abstract;
     function GetReturnValue: TSardValue; virtual; abstract;
     procedure SetReturnValue(Value: TSardValue); virtual; abstract;
     function GetHasReturn: Boolean; virtual; abstract;
@@ -43,6 +45,7 @@ type
     property Root: TSardValue read GetRoot;
     property NoAutoCall: Boolean read GetNoAutoCall write SetNoAutoCall;
     property BreakDepth: Integer read GetBreakDepth write SetBreakDepth;
+    property ContinueDepth: Integer read GetContinueDepth write SetContinueDepth;
     property ReturnValue: TSardValue read GetReturnValue write SetReturnValue;
     property HasReturn: Boolean read GetHasReturn write SetHasReturn;
     property ExitValue: TSardValue read GetExitValue write SetExitValue;

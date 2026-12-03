@@ -486,6 +486,29 @@ for([1, 2, 3, 4, 5], v) {
 print(sum);          // 15
 ```
 
+### Break and Continue
+```sard
+// break stops the nearest loop
+for([1, 2, 3, 4], v) {
+    if (v = 3) {
+        break
+    }
+    print(v)         // 1, 2
+}
+
+// continue starts the next iteration
+out = []
+for([1, 2, 3, 4], v) {
+    if (v = 3) {
+        continue
+    }
+    out = out + [v]
+}
+print(out)           // [1, 2, 4]
+```
+
+Both forms also accept parentheses: `break()` and `continue()`. They affect only the innermost loop and raise a runtime error when used outside one.
+
 ## Built-ins
 
 | Object | Description |
@@ -495,7 +518,9 @@ print(sum);          // 15
 | `now` | Current date/time as `date` |
 | `timestamp` | Current Unix timestamp as `integer` |
 | `if` / `while` / `loop` / `for` | Control flow constructs |
-| `break` | Exit loop or block (provided by runtime/addons) |
+| `break` | Terminate the nearest enclosing loop |
+| `continue` | Skip the rest of the current loop iteration |
+| `exit` | Return a value from the current callable |
 
 ```sard
 arr = [10, 20, 30];

@@ -1,0 +1,76 @@
+// Regression: continue in while, loop, for, and nested loops.
+
+out = []
+n = 0
+while (n < 5) {
+    n++
+    if (n = 2) {
+        continue
+    }
+    out = out + [n]
+}
+print("while", out)
+
+out = []
+loop(4, i) {
+    if (i = 1) {
+        continue
+    }
+    out = out + [i]
+}
+print("loop-count", out)
+
+out = []
+k = 0
+loop {
+    k++
+    if (k = 2) {
+        continue
+    }
+    out = out + [k]
+    if (k = 4) {
+        break
+    }
+}
+print("loop-unbounded", out)
+
+out = []
+for([1, 2, 3, 4], v) {
+    if (v = 3) {
+        continue
+    }
+    out = out + [v]
+}
+print("for-array", out)
+
+out = ""
+for("abcd", c) {
+    if (c = "b") {
+        continue
+    }
+    out = out + c
+}
+print("for-string", out)
+
+out = []
+for([1, 2], i) {
+    for([10, 20, 30], j) {
+        if (j = 20) {
+            continue
+        }
+        if (i = 2) {
+            break
+        }
+        out = out + [i * j]
+    }
+}
+print("nested", out)
+
+out = []
+loop(3, i) {
+    if (i = 1) {
+        continue()
+    }
+    out = out + [i]
+}
+print("continue-call", out)

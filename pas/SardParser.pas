@@ -140,6 +140,7 @@ function TParser.NewLiteralStr(const V: string): TASTNode;
 begin
   Result := NewNode(nkLiteral);
   Result.StrValue := V;
+  Result.IsString := True;
 end;
 
 function TParser.NewIdent(const V: string): TASTNode;
@@ -401,15 +402,16 @@ begin
 
   IsLVal := LVal.IsLValue;
 
-  { Bare builtin call: break (and similar zero-arg builtins) }
-  if (LVal.Kind = nkIdentifier) and (LowerCase(LVal.Name) = 'break') and
+  { Bare builtin call: break/continue (and similar zero-arg builtins) }
+  if (LVal.Kind = nkIdentifier) and
+     ((LowerCase(LVal.Name) = 'break') or (LowerCase(LVal.Name) = 'continue')) and
      ((FCurrent.Kind = tkSemicolon) or (FCurrent.Kind = tkNewLine) or
       (FCurrent.Kind = tkRBrace) or (FCurrent.Kind = tkEOF)) then
   begin
     Result := NewNode(nkCall);
     Result.Left := LVal;
     if not ParseStatementTerm then
-      raise MakeError('Expected statement terminator after break');
+      raise MakeError('Expected statement terminator after ' + LVal.Name);
     Exit;
   end;
 
@@ -1182,6 +1184,7 @@ begin
       begin
         Node := NewNode(nkLiteral);
         Node.StrValue := FCurrent.Text;
+        Node.IsString := True;
         Result := Node;
         Advance;
       end;

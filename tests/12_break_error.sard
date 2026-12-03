@@ -1,0 +1,2 @@
+// Regression: break is a runtime error outside an active loop.
+break

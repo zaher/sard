@@ -36,11 +36,13 @@ function EvalStatements(Runtime: TSardRuntime; Node: TASTNode;
 var
   I: Integer;
   StartBreakDepth: Integer;
+  StartContinueDepth: Integer;
   CallNode: TASTNode;
 begin
   Result := nil;
   Runtime.HasReturn := False;
   StartBreakDepth := Runtime.BreakDepth;
+  StartContinueDepth := Runtime.ContinueDepth;
   for I := 0 to Node.ChildCount - 1 do
   begin
     if Result <> nil then
@@ -63,6 +65,7 @@ begin
     if Runtime.HasReturn then Break;
     if Runtime.HasExit then Break;
     if Runtime.BreakDepth < StartBreakDepth then Break;
+    if Runtime.ContinueDepth < StartContinueDepth then Break;
   end;
   if Result = nil then
     Result := NullValue;
@@ -128,6 +131,13 @@ function EvalLiteral(Runtime: TSardRuntime; Node: TASTNode): TSardValue;
 begin
   if Node.IsNone then
     Exit(NullValue);
+  if Node.IsString then
+  begin
+    Result := Runtime.NewValue;
+    Result.Kind := vkString;
+    Result.StrValue := Node.StrValue;
+    Exit;
+  end;
   if Node.CurrencyValue <> 0 then
   begin
     Result := Runtime.NewValue;

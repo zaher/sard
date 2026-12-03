@@ -81,6 +81,7 @@ type
     CurrencyValue: Int64;
     BoolValue: Boolean;
     IsDate: Boolean;
+    IsString: Boolean;
 
     IsNone: Boolean;
     Name: string;
@@ -232,6 +233,7 @@ begin
   CurrencyValue := 0;
   BoolValue := False;
   IsDate := False;
+  IsString := False;
   IsNone := False;
   Name := '';
   Op := '';
@@ -292,6 +294,7 @@ begin
   Result.CurrencyValue := CurrencyValue;
   Result.BoolValue := BoolValue;
   Result.IsDate := IsDate;
+  Result.IsString := IsString;
   Result.IsNone := IsNone;
 
   Result.Name := Name;
