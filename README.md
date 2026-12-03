@@ -327,6 +327,19 @@ a = ~item          // count = 1
 a = none           // dtor runs, count = 0
 ```
 
+### Overloaded Parameter Lists
+Redeclaring a callable with parameters keeps the earlier version as an
+overload. Calls pick the best candidate: exact arity first, then arity
+satisfied via defaults, then open parameters; declared parameter types
+break ties, and the most recent declaration wins equal scores:
+
+```sard
+add : (a, b) { = a + b }
+add : (a, b, c) { = a + b + c }
+print(add(1, 2));      // 3
+print(add(1, 2, 3));   // 6
+```
+
 ### Chained Comparisons (Python-style)
 ```sard
 if (0 <= x < 100) {     // Equivalent to (0 <= x) and (x < 100)

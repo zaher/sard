@@ -153,7 +153,10 @@ declaration-body    := type ("=" expression)?
                           A block immediately after ":" is ALWAYS a
                           callable declaration, never a variable
                           initialized with a block — use "=" for that.
-                          GRAMMAR.md §5.1 *)
+                          GRAMMAR.md §5.1. Redeclaring a user callable
+                           with parameters in the same scope chains the
+                           previous definition as an overload candidate
+                           (section 5.7) *)
 
 parameter-list      := "(" (parameter ("," parameter)*)? ")"
 
@@ -163,7 +166,10 @@ parameter           := identifier (":" type)? ("=" expression)?
                           last in the list, takes no type annotation
                           and no default value; it collects the
                           remaining arguments into an array.
-                          GRAMMAR.md §5.1 *)
+                          GRAMMAR.md §5.1. Redeclaring a user callable
+                           with parameters in the same scope chains the
+                           previous definition as an overload candidate
+                           (section 5.7) *)
 
 assignment          := lvalue "=" expression statement-term
                        | lvalue "+=" expression statement-term

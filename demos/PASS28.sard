@@ -1,0 +1,10 @@
+// Overloaded parameter lists
+add : (a, b) { = a + b }
+add : (a, b, c) { = a + b + c }
+print(add(1, 2))        // 3
+print(add(1, 2, 3))     // 6
+
+show : (x: integer) { print("number", x) }
+show : (x: string) { print("text", x) }
+show(42)                // number 42
+show("sard")            // text sard

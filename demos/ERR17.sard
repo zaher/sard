@@ -1,0 +1,5 @@
+// Named argument name must be a bare identifier
+// ERROR: `obj.x:` is not a parameter name
+obj : { x = 1 }
+f : (x) { = x }
+print(f(obj.x: 1))

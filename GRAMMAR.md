@@ -1440,6 +1440,43 @@ A block used as a statement creates a new scope but does not automatically captu
 
 The `block` alternative in `statement` exists for clarity in the grammar. Implementations can safely parse a bare block through the `expression-statement` path and get the same result.
 
+### 5.7 Overloaded Parameter Lists
+
+Declaring a callable with parameters (`name : (params) { ... }`) when the
+same scope already holds a user callable with that **name** and at least one
+parameter does not replace it: the earlier definition is kept as an overload
+candidate and the new one becomes the representative of the chain. Objects
+(no parameter list) and built-in objects are not chainable — a declaration
+of those simply shadows/replaces as before.
+
+At each call the candidates (newest declaration first) are scored:
+
+| Situation | Score |
+|-----------|-------|
+| exact arity (positional + named = parameter count) | 10 |
+| arity satisfied via omitted parameters with defaults | 6 |
+| open parameter, positional count reaches it | 4 |
+| per positional argument whose declared parameter type matches the value's kind | +1 |
+
+A candidate is skipped when it cannot accept the call (too many arguments
+for a closed signature, a named argument it does not declare). The highest
+score wins; ties take the most recent declaration — so redeclaring the same
+signature still behaves like replacement. When no candidate fits, the
+representative (newest) is invoked unchanged, preserving the old lenient
+binding (missing arguments take defaults or `none`).
+
+```sard
+add : (a, b) { = a + b }
+add : (a, b, c) { = a + b + c }
+print(add(1, 2))       // 3   -> first overload
+print(add(1, 2, 3))    // 6   -> second overload
+
+show : (x: integer) { print("number", x) }
+show : (x: string) { print("text", x) }
+show(42)               // number 42  (type match wins the tie)
+show("hi")             // text sard
+```
+
 ---
 
 ## 6. Program Structure

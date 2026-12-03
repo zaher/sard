@@ -141,6 +141,9 @@ type
     BuiltinName: string;
     BuiltinHandler: TBuiltinHandler;
     RawArgIndexes: TIntegerArray; { argument positions passed as vkRawArg AST wrappers }
+    Overloads: TSardValueArray; { earlier same-name user callables reachable
+      by call dispatch (most recent first); the value itself is the first
+      candidate. Owned references. }
     IsScope: Boolean;
     RawNode: TASTNode; { for vkRawArg values: the raw, unevaluated argument AST node }
     property ArrayItems: TList read GetArrayItems;
@@ -454,6 +457,7 @@ begin
   BuiltinName := '';
   BuiltinHandler := nil;
   SetLength(RawArgIndexes, 0);
+  SetLength(Overloads, 0);
   IsScope := False;
   RawNode := nil;
 end;
@@ -523,6 +527,8 @@ begin
   if FParamTypes <> nil then FParamTypes.Free;
   for I := 0 to High(ParamDefaults) do
     ParamDefaults[I].Free;
+  for I := 0 to High(Overloads) do
+    if Overloads[I] <> nil then Overloads[I].Release;
   Body.Free;
   inherited;
 end;
@@ -561,6 +567,13 @@ begin
   SetLength(Result.RawArgIndexes, Length(RawArgIndexes));
   for I := 0 to High(RawArgIndexes) do
     Result.RawArgIndexes[I] := RawArgIndexes[I];
+  { The overload chain is shared, not duplicated. }
+  SetLength(Result.Overloads, Length(Overloads));
+  for I := 0 to High(Overloads) do
+  begin
+    Result.Overloads[I] := Overloads[I];
+    if Overloads[I] <> nil then Overloads[I].AddRef;
+  end;
   Result.IsScope := IsScope;
   if Body <> nil then
     Result.Body := Body.DeepClone;

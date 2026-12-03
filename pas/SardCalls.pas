@@ -54,6 +54,7 @@ var
   RawArg: TSardValue;
   CallBase: TSardValue;
   NewArgs: TSardValueArray;
+  Target: TSardValue;
   HasNamed, SeenNamed: Boolean;
   PosCount, Pi, PIdx, K, N, Size: Integer;
   PName: string;
@@ -74,6 +75,100 @@ var
         Result := True;
         Exit;
       end;
+  end;
+
+  { Type match score for overload dispatch (0 or 1). }
+  function KindMatch(const AType: string; AVal: TSardValue): Integer;
+  var
+    K: string;
+  begin
+    Result := 0;
+    if (AType = '') or (AVal = nil) then Exit;
+    case AVal.Kind of
+      vkNull: K := 'none';
+      vkInteger: K := 'integer';
+      vkNumber: K := 'number';
+      vkString: K := 'string';
+      vkBoolean: K := 'boolean';
+      vkColor: K := 'color';
+      vkCurrency: K := 'currency';
+      vkDate: K := 'date';
+      vkArray: K := 'array';
+      vkObject: K := 'object';
+    else
+      Exit;
+    end;
+    if SameText(AType, K) then Result := 1;
+  end;
+
+  { Overload dispatch: score each candidate (Base first, then its chained
+    overloads, all newest declaration first). Exact arity fits best, then
+    arity satisfied through defaults, then open-parameter fits; declared
+    parameter types add one point per positional match. Ties keep the most
+    recent declaration; when no candidate fits, Base is used unchanged. }
+  function PickOverload(Base: TSardValue): TSardValue;
+  var
+    Cand, Best: TSardValue;
+    Score, BestScore, Ci, Ai, Ki, PC, NC, T: Integer;
+    Ok: Boolean;
+  begin
+    Best := Base;
+    BestScore := Low(Integer);
+    for Ci := 0 to Length(Base.Overloads) do
+    begin
+      if Ci = 0 then
+        Cand := Base
+      else
+        Cand := Base.Overloads[Ci - 1];
+      if (Cand = nil) or (not Cand.Callable) then Continue;
+      PC := 0;
+      NC := 0;
+      Ok := True;
+      for Ai := 0 to High(ArgNodes) do
+        if (ArgNodes[Ai] <> nil) and (ArgNodes[Ai].Kind = nkNamedArg) then
+        begin
+          Inc(NC);
+          if Cand.Params.IndexOf(ArgNodes[Ai].Name) < 0 then
+            Ok := False;
+        end
+        else
+          Inc(PC);
+      if not Ok then Continue;
+      Score := 0;
+      if Cand.OpenParamIndex >= 0 then
+      begin
+        if PC < Cand.OpenParamIndex then Continue;
+        Score := 4;
+      end
+      else if PC + NC = Cand.Params.Count then
+        Score := 10
+      else if PC + NC < Cand.Params.Count then
+      begin
+        Ok := True;
+        for Ki := PC + NC to Cand.Params.Count - 1 do
+          if (Ki > High(Cand.ParamDefaults)) or (Cand.ParamDefaults[Ki] = nil) then
+            Ok := False;
+        if not Ok then Continue;
+        Score := 6;
+      end
+      else
+        Continue;
+      if NC = 0 then
+        for Ai := 0 to PC - 1 do
+        begin
+          if Ai >= Cand.Params.Count then Break;
+          T := 0;
+          if (Cand.ParamTypes <> nil) and (Ai < Cand.ParamTypes.Count) then
+            T := KindMatch(Cand.ParamTypes[Ai], Args[Ai]);
+          Inc(Score, T);
+        end;
+      if Score > BestScore then
+      begin
+        BestScore := Score;
+        Best := Cand;
+      end;
+    end;
+    Result := Best;
   end;
 
 begin
@@ -190,6 +285,13 @@ begin
             Args[I] := Runtime.EvalExpression(ArgNodes[I], Scope);
         end;
 
+        { Overload dispatch: choose the concrete candidate before named
+          argument reordering and binding. Without an overload chain the
+          callee itself is used, so plain calls are unaffected. }
+        Target := Callee;
+        if Length(Callee.Overloads) > 0 then
+          Target := PickOverload(Callee);
+
         { Named arguments: move values into the callee's parameter slots.
           Positional arguments fill the first slots in order; a named
           argument fills the slot of its parameter and may not duplicate
@@ -203,9 +305,9 @@ begin
           end;
         if HasNamed then
         begin
-          if Assigned(Callee.BuiltinHandler) then
+          if Assigned(Target.BuiltinHandler) then
             raise ESardError.Create('Named arguments are not supported for built-in objects');
-          N := Callee.Params.Count;
+          N := Target.Params.Count;
           PosCount := 0;
           Size := 0;
           SeenNamed := False;
@@ -216,14 +318,14 @@ begin
               PName := ArgNodes[I].Name;
               PIdx := -1;
               for K := 0 to N - 1 do
-                if Callee.Params[K] = PName then
+                if Target.Params[K] = PName then
                 begin
                   PIdx := K;
                   Break;
                 end;
               if PIdx < 0 then
                 raise ESardError.CreateFmt('Unknown parameter: %s', [PName]);
-              if PIdx = Callee.OpenParamIndex then
+              if PIdx = Target.OpenParamIndex then
                 raise ESardError.CreateFmt('Cannot pass open parameter by name: %s', [PName]);
               if PIdx + 1 > Size then
                 Size := PIdx + 1;
@@ -251,7 +353,7 @@ begin
               PName := ArgNodes[I].Name;
               PIdx := -1;
               for K := 0 to N - 1 do
-                if Callee.Params[K] = PName then
+                if Target.Params[K] = PName then
                 begin
                   PIdx := K;
                   Break;
@@ -268,15 +370,15 @@ begin
         end;
 
         { Builtins cannot distinguish omitted arguments - supply null for empty slots }
-        if IsBuiltinCallable(Callee) then
+        if IsBuiltinCallable(Target) then
           for I := 0 to High(Args) do
             if Args[I] = nil then
               Args[I] := NullValue;
 
-        if IsBuiltinCallable(Callee) then
-          Result := Callee.BuiltinHandler(Runtime, Scope, Args, Blocks)
+        if IsBuiltinCallable(Target) then
+          Result := Target.BuiltinHandler(Runtime, Scope, Args, Blocks)
         else
-          Result := CallUserCallable(Runtime, Callee, Scope, CallBase, Args, Blocks);
+          Result := CallUserCallable(Runtime, Target, Scope, CallBase, Args, Blocks);
       finally
         if CallBase <> nil then
           CallBase.Release;

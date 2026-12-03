@@ -1,0 +1,53 @@
+// Overloaded parameter lists.
+// Redeclaring a user callable with parameters keeps the earlier definition
+// as an overload candidate; dispatch prefers an exact-arity match, then
+// defaults-compatible arity, then open parameters; declared parameter
+// types break ties. On equal scores the most recent declaration wins.
+
+// arity
+add : (a, b) { = a + b }
+add : (a, b, c) { = a + b + c }
+print(add(1, 2))        // 3
+print(add(1, 2, 3))     // 6
+
+// same signature: newest wins (plain replacement semantics kept)
+mul : (a, b) { = a * b }
+mul : (a, b) { = a * b * 10 }
+print(mul(2, 3))        // 60
+
+// parameter types
+show : (x: integer) { = "int:" + string(x) }
+show : (x: string) { = "str:" + x }
+print(show(5))          // int:5
+print(show("hi"))       // str:hi
+
+// defaults make shorter calls fit
+line : (text, width = 10) {
+    = text + "/" + string(width)
+}
+print(line("ab"))       // ab/10
+print(line("ab", 5))    // ab/5
+
+// named arguments can pick an older overload
+pair : (a, b) { = "two" }
+pair : (x) { = "one" }
+print(pair(a: 1, b: 2)) // two (only the older candidate has a/b)
+print(pair(7))          // one (newest exact arity)
+
+// overloads work on prototype methods
+greeter : {
+    hello : (name) { = "Hi " + name }
+    hello : (name, lang) { = "Hi " + name + " [" + lang + "]" }
+}
+g = ~greeter
+print(g.hello("Zed"))         // Hi Zed
+print(g.hello("Zed", "en"))   // Hi Zed [en]
+
+// an open parameter is callable with or without extra arguments
+total : (nums...) {
+    s = 0
+    for (nums, n) { s = s + n }
+    = s
+}
+print(total())        // 0
+print(total(1, 2, 3)) // 6
