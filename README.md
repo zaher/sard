@@ -605,6 +605,7 @@ Both forms also accept parentheses: `break()` and `continue()`. They affect only
 | `print` | Print arguments to output |
 | `len` | Length of array or string |
 | `type` | Type name of a value as a string (`integer`, `string`, `array`, ...) |
+| `args` / `argv` | Command-line parameters after the script file, as a string array |
 | `now` | Current date/time as `date` |
 | `timestamp` | Current Unix timestamp as `integer` |
 | `namespace` / `extend` | Create / grow a namespace object with a named block |

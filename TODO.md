@@ -25,11 +25,11 @@
 * Inherited object/extend: `name : proto { ... }` declares an object inheriting from another object (non-type word before the block; built-in type words keep the return-type reading). Unknown/non-object prototype errors; chains are open-ended; `~`/`~~` flatten the whole chain's members onto each instance (per-instance inherited data, ctor/dtor run with receiver). See test_inherit / PASS30 / ERR19.
 * Graph rebuilt after `.graphifyignore` exclusions
 * Interpreter split complete: see `doc/interpreter-modules.md`.
+* `type(x)` introspection: returns the value's kind as a string (`none/integer/number/string/boolean/color/currency/date/array/object`); undefined names are `none`. See test_type / PASS31 / ERR20.
+* args / argv: program parameters (after the script file) as a string array in the root scope; `argv` aliases `args`; empty array by default, hosts set them via `TInterpreter.SetProgramArgs`. See test_args / PASS32.
 
 ## TODO
 
-* `type(x)` introspection (returns type-name string)
-* args / argv (command-line parameters as string array)
 * try / catch (+ throw later)
 * import "file.sard" (once per file) + run("file.sard") (fresh scope each time)
 * String toolbox: upper, lower, trim, split, join, replace, find, contains

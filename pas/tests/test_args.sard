@@ -1,0 +1,11 @@
+// Program parameters: args / argv.
+print(type(args))         // array
+print(argv = args)        // true (alias, same array)
+if (len(args) = 0) {
+    print("no args")
+} else {
+    print("count:", len(args))
+    for (args, a) {
+        print("param:", a)
+    }
+}

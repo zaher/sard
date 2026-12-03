@@ -2343,6 +2343,24 @@ pow : (base, exp) {
 val = pow(2, 8);   // 256
 ```
 
+### 9.10 Program Parameters: `args` / `argv`
+
+The root scope binds `args` — an `array` of `string` values holding the
+parameters the host was given (for `sard.exe`, everything after the script
+file name). `argv` is an alias bound to the same array. With no parameters
+`args` is an empty array (never `none`), so scripts can check `len(args)`
+first. Embedded hosts supply their own values through
+`TInterpreter.SetProgramArgs`.
+
+```sard
+// sard greet.sard world
+if (len(args) > 0) {
+    print("Hello, " + args[0]);    // Hello, world
+} else {
+    print("Hello, world");
+}
+```
+
 ---
 
 ## 10. Preprocessor

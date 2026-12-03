@@ -1,0 +1,9 @@
+// Program parameters
+// Run as: sard PASS32.sard apple banana
+print(len(args))          // 0 when run without parameters
+if (len(args) > 0) {
+    print(args[0])        // apple
+    print(argv[1])        // banana (argv is an alias of args)
+} else {
+    print("try: sard PASS32.sard apple banana")
+}

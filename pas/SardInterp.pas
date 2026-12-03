@@ -31,6 +31,13 @@ type
     procedure RegisterBuiltin(const Name: string; Handler: TBuiltinHandler); overload;
     procedure RegisterBuiltin(const Name: string; Handler: TBuiltinHandler; const RawArgIndexes: TIntegerArray); overload;
 
+    { Host information -------------------------------------------------------- }
+    { Binds the program parameter array to the root members `args` and `argv`
+      (both names share one array of strings). Create starts with an empty
+      array so embedded hosts need not call this. }
+    procedure SetProgramArgs(const Values: array of string);
+    procedure InitProgramArgs;
+
     { Shared services exposed to libraries and extracted modules ------------- }
     function NewValue: TSardValue; override;
     function NewScope(Parent: TSardValue): TSardValue; override;
@@ -98,6 +105,9 @@ begin
   RegisterBuiltin('clock',     @BuiltInClock);
   RegisterBuiltin('namespace', @BuiltInNamespace);
   RegisterBuiltin('extend',    @BuiltInExtend);
+
+  { Program parameters: embedded hosts replace these via SetProgramArgs. }
+  InitProgramArgs;
 
   { Object destructors: Release calls SardDtorHook while this thread has a
     live interpreter (cleared in Destroy, so shutdown does not run dtors). }
@@ -291,6 +301,35 @@ end;
 function TInterpreter.IsTruthy(Value: TSardValue): Boolean;
 begin
   Result := SardOperators.IsTruthy(Value);
+end;
+
+{ Build a vkArray of vkString values and bind it to root members `args`
+  and `argv` (both names share the one array). The array holds owned
+  references to its elements; the creation ref is dropped at the end. }
+procedure TInterpreter.SetProgramArgs(const Values: array of string);
+var
+  Arr, V: TSardValue;
+  I: Integer;
+begin
+  Arr := NewValue;
+  Arr.Kind := vkArray;
+  for I := Low(Values) to High(Values) do
+  begin
+    V := NewValue;
+    V.Kind := vkString;
+    V.StrValue := Values[I];
+    Arr.ArrayItems.Add(V); { the array owns the creation reference }
+  end;
+  FRoot.SetMember('args', Arr);
+  FRoot.SetMember('argv', Arr);
+  Arr.Release;
+end;
+
+procedure TInterpreter.InitProgramArgs;
+var
+  Empty: array of string;
+begin
+  SetProgramArgs(Empty);
 end;
 
 end.

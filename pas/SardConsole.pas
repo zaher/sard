@@ -17,6 +17,8 @@ implementation
 procedure Run;
 var
   Source, FileName: string;
+  ScriptArgs: array of string;
+  I: Integer;
   Lexer: TLexer;
   Parser: TParser;
   AST: TASTNode;
@@ -53,6 +55,14 @@ begin
             MathLib.RegisterIn(Interp);
           finally
             MathLib.Free;
+          end;
+          { Script parameters: everything after the file name. }
+          if ParamCount > 1 then
+          begin
+            SetLength(ScriptArgs, ParamCount - 1);
+            for I := 2 to ParamCount do
+              ScriptArgs[I - 2] := ParamStr(I);
+            Interp.SetProgramArgs(ScriptArgs);
           end;
           Interp.Execute(AST);
         finally
