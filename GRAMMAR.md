@@ -2094,6 +2094,25 @@ print(0t1971_10_19_03_35_52)    // 1971-10-19 03:35:52 as a date value
 - `timestamp()` returns the current Unix timestamp (seconds since epoch) as an `integer`
 - Date literals support the forms `0tYYYYMMDD`, `0tYYYYMMDDHH`, `0tYYYYMMDDHHNN`, and `0tYYYYMMDDHHNNSS`, with optional underscores between digit groups. They produce a `date` value in local time.
 
+**Date Arithmetic (`+`, `-`):**
+
+Dates work with `+` and `-` in day units:
+
+```sard
+start = 0t2026_10_10
+end = start + 7             // 2026-10-17 00:00:00 (date + days -> date)
+print(7 + start)            // commutative: same as start + 7
+print(end - start)          // 7 (date - date -> number of days)
+print(start - 1)            // 2026-10-09 00:00:00
+noon = start + 0.5          // fractional days work: 2026-10-10 12:00:00
+print(noon - start)         // 0.5
+```
+
+- `date + days` / `days + date` / `date - days` produce a `date`.
+- `date - date` produces the difference in days: an `integer` when the result is a whole number, otherwise a `number`. `number - date` is not defined.
+- Other operators (`*`, `/`, `^`, `mod`, `+` of two dates) raise an error.
+- Dates compare **chronologically** with `=`, `<>`, `!=`, `<`, `>`, `<=`, `>=` (and chain like any comparisons).
+
 Type checks work as expected:
 
 ```sard

@@ -1,0 +1,19 @@
+// Date arithmetic: +/- adds/subtracts days; date - date gives days.
+// Date values also compare chronologically (=, <>, <, >, <=, >=).
+a = 0t2026_10_10
+b = 0t2026_10_11
+print(b - a)              // 1 (whole days -> integer)
+print(a - b)              // -1
+print(a + 5)              // 2026-10-15 00:00:00
+print(5 + a)              // 2026-10-15 00:00:00 (commutative)
+c = a + 1
+print(c = b)              // true (value equality)
+print(a < b)              // true
+print(b <= a)             // false
+print(a <> b)             // true
+half = a + 0.5
+print(half)               // 2026-10-10 12:00:00
+print(half - a)           // 0.5 (fractional days stay a number)
+print(now() + 1 == date)  // true (still a date value)
+late = 0t1971_10_19_03_35_52
+print(late - 1)           // 1971-10-18 03:35:52

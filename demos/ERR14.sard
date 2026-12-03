@@ -1,0 +1,6 @@
+// Date + Date
+// ERROR: adding two dates is undefined (only date +/- days and
+// date - date are supported)
+a = 0t2026_10_10
+b = 0t2026_10_11
+print(a + b)

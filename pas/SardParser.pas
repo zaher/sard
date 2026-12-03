@@ -1211,7 +1211,10 @@ begin
       begin
         Node := NewNode(nkLiteral);
         Node.IsDate := True;
-        //Val(FCurrent.Text, Node.FloatValue, Code);
+        { Lexer normalized the literal to the TDateTime float value }
+        Val(FCurrent.Text, Node.FloatValue, Code);
+        if Code <> 0 then
+          raise MakeError(Format('Invalid date literal: %s', [FCurrent.Text]));
         Result := Node;
         Advance;
       end;

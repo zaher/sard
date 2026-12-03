@@ -31,6 +31,7 @@ end;
 function ApplyOperator(const Op: string; Left, Right: TSardValue): TSardValue;
 var
   D1, D2: Double;
+  Diff: Double;
   I1, I2: Int64;
   CV1, CV2: Int64;
   IsCurr: Boolean;
@@ -88,6 +89,51 @@ begin
       if V <> nil then
         Result.ArrayItems.Add(V.Clone(True));
     end;
+    Exit;
+  end;
+
+  { Date arithmetic: date +/- days -> date; date - date -> days (integer
+    when whole, number otherwise). "number - date" is not defined. }
+  if (Left.Kind = vkDate) or (Right.Kind = vkDate) then
+  begin
+    if (Left.Kind = vkDate) and (Right.Kind = vkDate) then
+    begin
+      if Op <> '-' then
+        raise ESardError.CreateFmt('Unsupported operator %s for dates', [Op]);
+      Diff := Left.FloatValue - Right.FloatValue;
+      if Abs(Diff - Round(Diff)) < 1e-9 then
+        Result := IntegerValue(Round(Diff))
+      else
+      begin
+        Result := TSardValue.Create;
+        Result.Kind := vkNumber;
+        Result.FloatValue := Diff;
+      end;
+      Exit;
+    end;
+    if Left.Kind = vkDate then
+    begin
+      D1 := Left.FloatValue;
+      if Right.Kind = vkNumber then D2 := Right.FloatValue
+      else if Right.Kind = vkInteger then D2 := Right.IntValue
+      else raise ESardError.Create('Date arithmetic needs a number of days');
+      if Op = '+' then Diff := D1 + D2
+      else if Op = '-' then Diff := D1 - D2
+      else raise ESardError.CreateFmt('Unsupported operator %s for dates', [Op]);
+    end
+    else
+    begin
+      D2 := Right.FloatValue;
+      if Left.Kind = vkNumber then D1 := Left.FloatValue
+      else if Left.Kind = vkInteger then D1 := Left.IntValue
+      else raise ESardError.Create('Date arithmetic needs a number of days');
+      if Op <> '+' then
+        raise ESardError.Create('Cannot subtract a date from a number');
+      Diff := D1 + D2;
+    end;
+    Result := TSardValue.Create;
+    Result.Kind := vkDate;
+    Result.FloatValue := Diff;
     Exit;
   end;
 
@@ -324,6 +370,7 @@ begin
     vkBoolean: Result := A.BoolValue = B.BoolValue;
     vkColor: Result := A.ColorValue = B.ColorValue;
     vkCurrency: Result := A.CurrencyValue = B.CurrencyValue;
+    vkDate: Result := Abs(A.FloatValue - B.FloatValue) < 1e-9;
     vkArray:
       begin
         if A.ArrayItems.Count <> B.ArrayItems.Count then
@@ -363,8 +410,8 @@ begin
     else Result := 0;
     Exit;
   end;
-  if A.Kind = vkNumber then DA := A.FloatValue else DA := A.IntValue;
-  if B.Kind = vkNumber then DB := B.FloatValue else DB := B.IntValue;
+  if (A.Kind = vkNumber) or (A.Kind = vkDate) then DA := A.FloatValue else DA := A.IntValue;
+  if (B.Kind = vkNumber) or (B.Kind = vkDate) then DB := B.FloatValue else DB := B.IntValue;
   if DA < DB then Result := -1
   else if DA > DB then Result := 1
   else Result := 0;

@@ -80,7 +80,9 @@ currency-literal    := "$" digit ("_"? digit)*
 date-literal        := "0t" digit ("_"? digit){7,13}
                        (* 0tYYYYMMDD[HH[NN[SS]]] — after stripping "_"
                           the literal must hold 8, 10, 12 or 14 digits;
-                          the lexer validates date and time *)
+                          the lexer validates date and time. Dates
+                          support +/- days and date - date at runtime;
+                          see GRAMMAR.md section 9.8 *)
 
 none-literal        := "none"            (* case-insensitive *)
 

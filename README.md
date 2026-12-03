@@ -283,6 +283,18 @@ red = #FF_57_33;
 price = $1_000.99;
 ```
 
+### Date Arithmetic
+Dates support `+`/`-` in days; subtracting two dates gives the day difference:
+
+```sard
+start = 0t2026_10_10
+end = start + 7             // 2026-10-17
+days = end - start          // 7
+print(now() + 1)            // tomorrow
+```
+
+Dates also compare chronologically (`start < end`).
+
 ### Color Shorthand
 Colors support 3-digit CSS-like shorthand:
 

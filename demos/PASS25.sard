@@ -1,0 +1,10 @@
+// Date arithmetic
+start = 0t2026_10_10
+end = start + 7
+print(end)                // 2026-10-17 00:00:00
+print(end - start)        // 7
+if (end - start = 7) {
+    print("one week")     // prints
+}
+tomorrow = now() + 1
+print(tomorrow == date)   // true
