@@ -7,9 +7,9 @@
 interface
 
 uses
-  SysUtils,
+  SysUtils, Classes,
   SardTypes, SardOperators, SardRuntimeAPI, SardBuiltins, SardLValues, SardCalls,
-  SardEval;
+  SardEval, SardLexer, SardParser;
 
 type
   TInterpreter = class(TSardRuntime)
@@ -22,6 +22,8 @@ type
     FExitValue: TSardValue;
     FHasExit: Boolean;
     FNoAutoCall: Boolean;
+    FScriptDir: string;
+    FImports: TStringList;
   public
     constructor Create;
     destructor Destroy; override;
@@ -37,6 +39,14 @@ type
       array so embedded hosts need not call this. }
     procedure SetProgramArgs(const Values: array of string);
     procedure InitProgramArgs;
+    function ResolveScriptPath(const FileName: string): string;
+
+    { Script file host hook for the import/run builtins. }
+    function GetScriptDir: string; override;
+    procedure SetScriptDir(const Value: string); override;
+    function RunScriptFile(const FileName: string; OncePerFile: Boolean;
+      Scope: TSardValue): TSardValue; override;
+    function IsImported(const FileName: string): Boolean; override;
 
     { Shared services exposed to libraries and extracted modules ------------- }
     function NewValue: TSardValue; override;
@@ -83,6 +93,8 @@ begin
   FExitValue := nil;
   FHasExit := False;
   FNoAutoCall := False;
+  FScriptDir := '';
+  FImports := TStringList.Create;
 
   { Constants }
   FRoot.SetMember('true', ValueTrue);
@@ -106,6 +118,8 @@ begin
   RegisterBuiltin('clock',     @BuiltInClock);
   RegisterBuiltin('namespace', @BuiltInNamespace);
   RegisterBuiltin('extend',    @BuiltInExtend);
+  RegisterBuiltin('import',    @BuiltInImport);
+  RegisterBuiltin('run',       @BuiltInRun);
 
   { Program parameters: embedded hosts replace these via SetProgramArgs. }
   InitProgramArgs;
@@ -120,6 +134,7 @@ destructor TInterpreter.Destroy;
 begin
   if SardCalls.DtorRuntime = Self then
     SardCalls.DtorRuntime := nil;
+  FImports.Free;
   FRoot.Release;
   if FReturnValue <> nil then
     FReturnValue.Release;
@@ -331,6 +346,114 @@ var
   Empty: array of string;
 begin
   SetProgramArgs(Empty);
+end;
+
+{ Resolve FileName to an absolute path. The name is first tried relative
+  to ScriptDir (module files sit next to the script), then against the
+  current directory; absolute names only match through the second route.
+  The result is an existing file when one was found; otherwise the
+  current-directory expansion is returned for the error message. }
+function TInterpreter.ResolveScriptPath(const FileName: string): string;
+var
+  Candidate: string;
+begin
+  Result := '';
+  if FScriptDir <> '' then
+  begin
+    Candidate := ExpandFileName(IncludeTrailingPathDelimiter(FScriptDir) + FileName);
+    if FileExists(Candidate) then
+      Result := Candidate;
+  end;
+  if Result = '' then
+    Result := ExpandFileName(FileName);
+end;
+
+{ import/run host hook: load, parse and execute a file. OncePerFile keeps a
+  set of already-imported paths (added BEFORE the run, so cyclic imports
+  terminate). Scope nil runs the body in the root scope (import); a scope
+  runs it there (run passes a fresh child per call). The file body runs with
+  its own return state so a trailing `=` sets our value instead of aborting
+  the calling block. }
+function TInterpreter.RunScriptFile(const FileName: string; OncePerFile: Boolean;
+  Scope: TSardValue): TSardValue;
+var
+  Full, Key, Source: string;
+  SL: TStringList;
+  Lexer: TLexer;
+  Parser: TParser;
+  AST: TASTNode;
+  Ret: TSardValue;
+  SavedReturn: TSardValue;
+  SavedHasReturn: Boolean;
+begin
+  if FileName = '' then
+    raise ESardError.Create('import/run requires a file name');
+  Full := ResolveScriptPath(FileName);
+  if not FileExists(Full) then
+    raise ESardError.Create('File not found: ' + FileName);
+  Key := LowerCase(Full);
+  if OncePerFile then
+  begin
+    if FImports.IndexOf(Key) >= 0 then
+      Exit(NullValue);
+    FImports.Add(Key); { mark first: import cycles stop here }
+  end;
+
+  SL := TStringList.Create;
+  try
+    SL.LoadFromFile(Full);
+    Source := SL.Text;
+  finally
+    SL.Free;
+  end;
+  Lexer := TLexer.Create(Source);
+  try
+    Parser := TParser.Create(Lexer);
+    try
+      AST := Parser.ParseProgram;
+      try
+        SavedReturn := FReturnValue;
+        SavedHasReturn := FHasReturn;
+        FReturnValue := nil;
+        FHasReturn := False;
+        try
+          if Scope <> nil then
+            Ret := EvalStatements(AST, Scope)
+          else
+            Ret := EvalStatements(AST, FRoot);
+        finally
+          if FReturnValue <> nil then
+            FReturnValue.Release;
+          FReturnValue := SavedReturn;
+          FHasReturn := SavedHasReturn;
+        end;
+      finally
+        AST.Free;
+      end;
+    finally
+      Parser.Free;
+    end;
+  finally
+    Lexer.Free;
+  end;
+  if Ret = nil then
+    Ret := NullValue;
+  Result := Ret;
+end;
+
+function TInterpreter.IsImported(const FileName: string): Boolean;
+begin
+  Result := FImports.IndexOf(LowerCase(ResolveScriptPath(FileName))) >= 0;
+end;
+
+function TInterpreter.GetScriptDir: string;
+begin
+  Result := FScriptDir;
+end;
+
+procedure TInterpreter.SetScriptDir(const Value: string);
+begin
+  FScriptDir := Value;
 end;
 
 end.

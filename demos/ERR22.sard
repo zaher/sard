@@ -1,0 +1,3 @@
+// import needs a file name string
+// ERROR: import requires a file name string
+import(42)

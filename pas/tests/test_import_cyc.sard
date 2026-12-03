@@ -1,0 +1,3 @@
+if (cyc_calls = none) { cyc_calls = 0 }
+cyc_calls = cyc_calls + 1
+import("test_import_lib.sard")   // already in progress - no-op

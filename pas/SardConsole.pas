@@ -64,6 +64,8 @@ begin
               ScriptArgs[I - 2] := ParamStr(I);
             Interp.SetProgramArgs(ScriptArgs);
           end;
+          { import/run resolve relative names against the script folder. }
+          Interp.ScriptDir := ExtractFilePath(FileName);
           Interp.Execute(AST);
         finally
           Interp.Free;

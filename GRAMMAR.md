@@ -1778,6 +1778,8 @@ The following are callable objects provided by the runtime:
 | `continue` | Skips the rest of the current loop iteration and starts the next one (not reserved) |
 | `exit` | Exits the current callable with an optional return value (not reserved) |
 | `try` | Runs a block; a runtime error is handled by the optional named `catch` block (section 9.4) |
+| `import` | Loads, parses and runs a script file once; its definitions stay in the root scope (section 9.11) |
+| `run` | Executes a script file in a fresh scope, every call (section 9.11) |
 | `len` | Returns the length of an array or string |
 | `type` | Returns the type name of a value as a string (`none`, `integer`, `number`, `string`, `boolean`, `color`, `currency`, `date`, `array`, `object`) |
 | `now` | Returns the current date/time as a `date` value |
@@ -2390,6 +2392,38 @@ if (len(args) > 0) {
 } else {
     print("Hello, world");
 }
+```
+
+### 9.11 Modules: `import` / `run`
+
+Both builtins take a file name string, load that file, parse it, and
+execute it. Relative names resolve against the host's script directory
+(for `sard.exe`, the folder of the script being run), then the current
+directory. A missing file raises a catchable error.
+
+**`import("file.sard")`** runs the file **once**: the resolved path is
+recorded before the file runs, so a repeated import (including an import
+cycle between two files) does nothing and returns `none`. The body runs in
+the root scope, so its declarations stay visible to the importer — the
+ordinary module pattern.
+
+**`run("file.sard")`** executes the file **every call**, each time in a
+fresh scope that falls back to the root. Definitions the file makes are
+discarded when it finishes; use it for side effects or one-shot scripts.
+
+Both return the file's last-statement value (a trailing `= value` at the
+file's top level sets it; it does not return from the importer).
+
+```sard
+// greet_lib.sard:
+//   greeting = "Hello"
+//   greet : (who) { = greeting + ", " + who }
+
+import("greet_lib.sard")
+import("greet_lib.sard")       // no-op, already loaded
+print(greet("world"))          // Hello, world
+
+n = run("one_shot.sard")       // executes now, keeps no definitions
 ```
 
 ---

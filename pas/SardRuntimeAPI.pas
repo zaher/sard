@@ -30,6 +30,8 @@ type
     function GetRoot: TSardValue; virtual; abstract;
     function GetNoAutoCall: Boolean; virtual; abstract;
     procedure SetNoAutoCall(Value: Boolean); virtual; abstract;
+    function GetScriptDir: string; virtual; abstract;
+    procedure SetScriptDir(const Value: string); virtual; abstract;
   public
     function NewValue: TSardValue; virtual; abstract;
     function NewScope(Parent: TSardValue): TSardValue; virtual; abstract;
@@ -40,6 +42,18 @@ type
     function ExecuteBlock(Body: TASTNode; Scope: TSardValue): TSardValue; virtual; abstract;
     function CoerceValue(Value: TSardValue; const TargetType: string): TSardValue; virtual; abstract;
     function IsTruthy(Value: TSardValue): Boolean; virtual; abstract;
+
+    { Loads, parses and executes a script file. Relative names resolve
+      against ScriptDir (falling back to the current directory). OncePerFile
+      marks the resolved path and skips a file that was already imported, so
+      import cycles terminate. The file body runs with the given Scope for
+      run-style calls; import passes nil to execute in the root scope so its
+      definitions stay visible. Returns the file's last-statement value. }
+    function RunScriptFile(const FileName: string; OncePerFile: Boolean;
+      Scope: TSardValue): TSardValue; virtual; abstract;
+    function IsImported(const FileName: string): Boolean; virtual; abstract;
+
+    property ScriptDir: string read GetScriptDir write SetScriptDir;
 
     property Root: TSardValue read GetRoot;
     property NoAutoCall: Boolean read GetNoAutoCall write SetNoAutoCall;

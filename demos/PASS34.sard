@@ -1,0 +1,5 @@
+// Modules: import runs a file once, definitions stay in the root scope.
+import("PASS34_lib.sard")
+import("PASS34_lib.sard")          // second import does nothing
+print(greet("world"))              // Hello, world
+print(loaded)                      // 1 - exactly-once

@@ -1,0 +1,5 @@
+if (lib_calls = none) { lib_calls = 0 }
+lib_calls = lib_calls + 1
+lib_value = 42
+lib_double : (n) { = n * 2 }
+import("test_import_cyc.sard")

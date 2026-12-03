@@ -1,0 +1,7 @@
+// Shared library for PASS34.
+if (loaded = none) { loaded = 0 }
+loaded = loaded + 1
+
+greet : (who) {
+    = "Hello, " + who
+}

@@ -30,6 +30,8 @@ function BuiltInClock(Interp: TObject; Scope: TSardValue; Args: TSardValueArray;
 function BuiltInNamespace(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
 function BuiltInExtend(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
 function BuiltInTry(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
+function BuiltInImport(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
+function BuiltInRun(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
 
 implementation
 function BuiltInPrint(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
@@ -891,6 +893,44 @@ begin
   end;
   if Result = nil then
     Result := InterpObj.NewValue;
+end;
+
+{ import "file.sard" - load, parse and run a script file once. Its
+  definitions land in the root scope and stay visible to the importer. A
+  repeated import of the same file does nothing (cycles terminate), and
+  returns none. Relative names resolve against the host's script
+  directory, then the current directory. }
+function BuiltInImport(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
+var
+  InterpObj: TSardRuntime;
+begin
+  InterpObj := TSardRuntime(Interp);
+  if (Length(Args) < 1) or (Args[0] = nil) or (Args[0].Kind <> vkString) then
+    raise ESardError.Create('import requires a file name string');
+  Result := InterpObj.RunScriptFile(Args[0].StrValue, True, nil);
+  if Result = nil then
+    Result := InterpObj.NewValue;
+end;
+
+{ run "file.sard" - execute a script file now, every call in a fresh scope
+  that falls back to the root; definitions made by the file are discarded
+  when it finishes. Returns the file's last-statement value. }
+function BuiltInRun(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
+var
+  InterpObj: TSardRuntime;
+  RunScope: TSardValue;
+begin
+  InterpObj := TSardRuntime(Interp);
+  if (Length(Args) < 1) or (Args[0] = nil) or (Args[0].Kind <> vkString) then
+    raise ESardError.Create('run requires a file name string');
+  RunScope := InterpObj.NewScope(InterpObj.Root);
+  try
+    Result := InterpObj.RunScriptFile(Args[0].StrValue, False, RunScope);
+    if Result = nil then
+      Result := InterpObj.NewValue;
+  finally
+    RunScope.Release;
+  end;
 end;
 
 end.

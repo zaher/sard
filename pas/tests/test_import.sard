@@ -1,0 +1,34 @@
+// import once-per-file, run each-time.
+// The lib file sits next to this test; ScriptDir resolves it.
+import("test_import_lib.sard")
+print("lib_calls:", lib_calls)       // 1
+print("lib_value:", lib_value)       // 42
+print("lib_double:", lib_double(21)) // 42
+
+// second import is a no-op
+import("test_import_lib.sard")
+print("lib_calls after 2nd:", lib_calls)  // still 1
+
+// cycle guard: lib imports test_import_cyc.sard, which imports lib back.
+// both counters stay 1 because import() marks before running.
+print("cyc_calls:", cyc_calls)       // 1
+
+// run executes every call in a fresh scope; definitions do not leak.
+r1 = run("test_import_run.sard")
+r2 = run("test_import_run.sard")
+print("run ret:", r1, r2)            // 99 99
+print("run_seen:", run_seen)         // none - not in root
+
+// import a missing file raises, catchable by try/catch.
+try {
+    import("no_such_file.sard")
+} catch (e) {
+    print("caught:", e)
+}
+
+// import argument must be a string.
+try {
+    import(42)
+} catch (e) {
+    print("caught:", e)
+}
