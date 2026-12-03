@@ -95,10 +95,17 @@ begin
   RegisterBuiltin('timestamp', @BuiltInTimestamp);
   RegisterBuiltin('sleep',     @BuiltInSleep);
   RegisterBuiltin('clock',     @BuiltInClock);
+
+  { Object destructors: Release calls SardDtorHook while this thread has a
+    live interpreter (cleared in Destroy, so shutdown does not run dtors). }
+  SardTypes.SardDtorHook := SardCalls.RunDtorHook;
+  SardCalls.DtorRuntime := Self;
 end;
 
 destructor TInterpreter.Destroy;
 begin
+  if SardCalls.DtorRuntime = Self then
+    SardCalls.DtorRuntime := nil;
   FRoot.Release;
   if FReturnValue <> nil then
     FReturnValue.Release;

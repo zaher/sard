@@ -18,12 +18,12 @@
 * Math functons (Round, Abs, Min, Max, Sin, Cos, Tan)
 * Preprocessor regions `{? ?}` and curly comments `{* *}` (lexer skips them; see test_preprocessor / PASS24)
 * Date operators: `date +/- days -> date`, `date - date -> days` (integer when whole), chronological comparisons; also fixed date literals losing their value (printed epoch; parser `Val` was commented out). See test_date_ops / PASS25 / ERR14.
+* Constructors/destructors/`this`: `ctor` runs on `~`/`~~` (receiver = instance), `dtor` runs when an instance's refcount hits zero (errors suppressed, not at shutdown; callables never trigger it); `this` bound to the receiver in member calls. Fixed `@` assignment to actually share (docs already promised it), assignment moves uniquely-owned temporaries instead of deep-copying, and `~~`/copies keep the prototype as parent for name resolution. See test_ctor_dtor / PASS26 / ERR15.
 * Graph rebuilt after `.graphifyignore` exclusions
 * Interpreter split complete: see `doc/interpreter-modules.md`.
 
 ## TODO
 
-* constructors, destructors
 * Named params
 * Overloaded params
 * Namespace, extend namespace

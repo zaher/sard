@@ -271,7 +271,11 @@ primary             := literal
                        | type-cast
                        (* a bare identifier naming a parameterless
                           callable resolves to an implicit invocation
-                          when used as a value (GRAMMAR.md §4.7) *)
+                          when used as a value (GRAMMAR.md §4.7).
+                          ~ / ~~ instantiate; a callable member named
+                          `ctor` then runs on the new instance, and a
+                          callable member `dtor` runs when the instance
+                          is freed (GRAMMAR.md section 8.6) *)
 
 type-cast           := type-name "(" expression ")"
                        (* Pascal-style cast; parsed as a primary *)

@@ -311,6 +311,22 @@ p2 = ~~point;      // New instance with shallow copy
 p3 = @p1;          // Reference to same object
 ```
 
+### Constructors, Destructors, and `this`
+A callable member named `ctor` runs when `~`/`~~` creates an instance;
+`dtor` runs when the instance is freed (refcount hits zero). Inside member
+calls, `this` is the receiver object:
+
+```sard
+count = 0
+item : {
+    ctor : () { count = count + 1 }
+    show : () { print(this) }
+    dtor : () { count = count - 1 }
+}
+a = ~item          // count = 1
+a = none           // dtor runs, count = 0
+```
+
 ### Chained Comparisons (Python-style)
 ```sard
 if (0 <= x < 100) {     // Equivalent to (0 <= x) and (x < 100)

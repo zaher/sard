@@ -1,0 +1,53 @@
+// Constructors, destructors, and `this`.
+// A callable member named `ctor` runs when ~ / ~~ creates an instance,
+// with the new instance as receiver. A callable member `dtor` runs when
+// the instance's reference count reaches zero (not at shutdown).
+// Note: assigning an object with = makes a copy, so the copy has its own
+// ctor-less lifecycle and its own dtor when freed (@ shares instead).
+ctor_count = 0
+dtor_count = 0
+this_ok = false
+
+thing : {
+    name = "t"
+    ctor : () {
+        ctor_count = ctor_count + 1
+    }
+    greet : () {
+        if (this.name = "t") { this_ok = true }
+    }
+    dtor : () {
+        dtor_count = dtor_count + 1
+    }
+}
+
+p = ~thing
+print(ctor_count)         // 1  (ctor ran on ~)
+p.greet()
+print(this_ok)            // true (this = receiver in method)
+
+q = p                   // q is a copy of p's state
+q = none                // the copy dies -> its dtor runs
+print(dtor_count)       // 1
+p = none                // p dies -> its dtor runs
+print(dtor_count)       // 2
+
+// ctor sees the instance through `this`
+point : {
+    x = 0
+    ctor : () { this.x = 42 }
+}
+pt = ~point
+print(pt.x)             // 42
+
+// ~~ also runs ctor, and the copy is destructed when freed
+p3 = ~~thing
+print(ctor_count)       // 2
+p3 = none
+print(dtor_count)       // 3
+
+// an object without ctor/dtor is unaffected
+plain : { v = 1 }
+z = ~plain
+z = none
+print("done")

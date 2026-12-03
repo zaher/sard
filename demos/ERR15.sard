@@ -1,0 +1,8 @@
+// Constructor errors propagate
+// ERROR: a `ctor` that raises makes the ~ construction fail
+bad : {
+    ctor : () {
+        nope_not_defined(1)
+    }
+}
+x = ~bad

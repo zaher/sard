@@ -1564,6 +1564,55 @@ nums = [10, 20];
 nums[0] = 100;    // nums is now [100, 20]
 ```
 
+### 8.6 Constructors, Destructors, and `this`
+
+By convention (not keywords), two member names give an object lifecycle hooks:
+
+- **`ctor`** — a callable member. It runs with the new instance as receiver
+  whenever an instance is created with `~Proto` or `~~Proto`. Its return
+  value is ignored; errors propagate to the caller of `~`.
+- **`dtor`** — a callable member. It runs, with the object as receiver, when
+  the instance's reference count drops to zero — i.e. when the last name
+  bound to it is reassigned (`p = none`). Destructors never fail a script:
+  errors raised inside a `dtor` are suppressed, and stray `break`/`continue`
+  inside one cannot escape into an enclosing loop. Objects still alive at
+  program end do **not** run their destructor.
+
+Inside any method, constructor, or destructor invoked as a member of an
+object (`obj.method()`), the name **`this`** is bound to the receiver object.
+It is not available at top level or in plain function calls.
+
+```sard
+count = 0
+item : {
+    label = "?"
+    ctor : () {
+        count = count + 1
+    }
+    name : () {
+        = this.label
+    }
+    dtor : () {
+        count = count - 1
+    }
+}
+a = ~item           // ctor runs: count = 1
+print(a.name())     // ?  (this = a)
+a = none            // instance dies: dtor runs, count = 0
+```
+
+Callables themselves (`ctor`, `dtor`, and any function value) are never
+"instances": releasing a function value never runs a destructor.
+
+### 8.7 Copy on Assignment
+
+Objects follow the same value-copy rule as arrays: `b = a` on an object
+makes a copy (the copy keeps the prototype for lookup). Use `@` to share
+(see 8.3). A freshly constructed value that nobody else references — the
+result of `~Proto`, a literal, or a call — is stored directly instead of
+being copied, so temporary instances do not produce spurious ctor/dtor
+side effects.
+
 ---
 
 ## 9. Built-in Objects

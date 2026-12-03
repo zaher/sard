@@ -23,6 +23,17 @@ function EvalObjectCopy(Runtime: TSardRuntime; Node: TASTNode;
 function EvalReference(Runtime: TSardRuntime; Node: TASTNode;
   Scope: TSardValue): TSardValue;
 
+threadvar
+  { The interpreter active on the current thread (installed by
+    TInterpreter.Create, cleared in its Destroy). Used by RunDtorHook to
+    execute a script-level `dtor` when an object's refcount reaches zero. }
+  DtorRuntime: TSardRuntime;
+
+{ SardTypes.SardDtorHook implementation: looks up a callable `dtor` member
+  on the object being released and runs it with the object as receiver.
+  Errors raised inside a destructor are suppressed (release must not fail). }
+procedure RunDtorHook(Obj: TSardValue);
+
 implementation
 
 uses
@@ -236,6 +247,9 @@ begin
     CallScope := Runtime.NewScope(CallBase)
   else
     CallScope := Runtime.NewScope(Scope);
+  { Inside a method / ctor / dtor the receiver is also available by name. }
+  if CallBase <> nil then
+    CallScope.SetMember('this', CallBase);
   try
     { Bind arguments; omitted arguments use the declared default or null }
     OpenIdx := Callable.OpenParamIndex;
@@ -344,12 +358,38 @@ begin
   end;
 end;
 
+procedure RunDtorHook(Obj: TSardValue);
+var
+  Dtor, Ret: TSardValue;
+  SavedBreak, SavedContinue: Integer;
+begin
+  if (Obj = nil) or (DtorRuntime = nil) then Exit;
+  Dtor := Obj.GetMember('dtor');
+  if (Dtor = nil) or (not Dtor.Callable) then Exit;
+  { Isolate loop control so a stray break/continue in a destructor cannot
+    affect an enclosing loop the object was released inside. }
+  SavedBreak := DtorRuntime.BreakDepth;
+  SavedContinue := DtorRuntime.ContinueDepth;
+  DtorRuntime.BreakDepth := 0;
+  DtorRuntime.ContinueDepth := 0;
+  try
+    Ret := InvokeImplicitCall(DtorRuntime, Dtor, Obj, Obj);
+    if Ret <> nil then Ret.Release;
+  except
+    { A destructor must never make object release fail. }
+  end;
+  DtorRuntime.BreakDepth := SavedBreak;
+  DtorRuntime.ContinueDepth := SavedContinue;
+end;
+
 function EvalObjectNew(Runtime: TSardRuntime; Node: TASTNode;
   Scope: TSardValue): TSardValue;
 var
   Proto: TSardValue;
   Owner: TSardValue;
   RootMem: TSardValue;
+  Ctor: TSardValue;
+  Ret: TSardValue;
   Pair: TSardValuePair;
 begin
   Proto := Scope.LookupMember(Node.Name, Owner);
@@ -367,6 +407,14 @@ begin
   for Pair in Proto.Members do
     if Pair.Value <> nil then
       Result.SetMember(Pair.Key, Pair.Value.Clone(False));
+  { Constructor: a callable `ctor` member runs with the new instance as
+    receiver; its return value is ignored and errors propagate. }
+  Ctor := Result.GetMember('ctor');
+  if (Ctor <> nil) and Ctor.Callable then
+  begin
+    Ret := InvokeImplicitCall(Runtime, Ctor, Scope, Result);
+    if Ret <> nil then Ret.Release;
+  end;
 end;
 
 function EvalObjectCopy(Runtime: TSardRuntime; Node: TASTNode;
@@ -375,6 +423,8 @@ var
   Proto, Obj: TSardValue;
   Owner: TSardValue;
   RootMem: TSardValue;
+  Ctor: TSardValue;
+  Ret: TSardValue;
   Pair: TSardValuePair;
 begin
   Proto := Scope.LookupMember(Node.Name, Owner);
@@ -387,12 +437,20 @@ begin
     raise ESardError.CreateFmt('Undefined prototype: %s', [Node.Name]);
   Result := Runtime.NewValue;
   Result.Kind := vkObject;
-  Result.SetParent(nil);
+  Result.SetParent(Proto);
+  { Like ~, the copy keeps the prototype as parent for name resolution;
+    state is not shared because all members are copied onto the instance. }
   for Pair in Proto.Members do
   begin
     Obj := Pair.Value;
     if Obj <> nil then
       Result.SetMember(Pair.Key, Obj.Clone(False));
+  end;
+  Ctor := Result.GetMember('ctor');
+  if (Ctor <> nil) and Ctor.Callable then
+  begin
+    Ret := InvokeImplicitCall(Runtime, Ctor, Scope, Result);
+    if Ret <> nil then Ret.Release;
   end;
 end;
 

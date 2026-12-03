@@ -1,0 +1,23 @@
+// Constructor, destructor, and this
+count = 0
+item : {
+    label = "?"
+    ctor : () {
+        count = count + 1
+    }
+    name : () {
+        = this.label
+    }
+    dtor : () {
+        count = count - 1
+    }
+}
+a = ~item
+b = ~item
+print(count)        // 2 instances alive
+a.label = "A"
+print(a.name())     // A  (this = receiver inside method)
+b = none
+print(count)        // 1  (dtor ran when b died)
+a = none
+print(count)        // 0

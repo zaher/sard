@@ -114,6 +114,7 @@ type
     FMembers: TSardValueDict;
     FParams: TStringList;
     FParamTypes: TStringList;
+    FDtorRunning: Boolean;
     function GetArrayItems: TList;
     function GetMembers: TSardValueDict;
     function GetParams: TStringList;
@@ -166,6 +167,17 @@ type
     function AsString: string;
   end;
 
+  { Object destructor hook --------------------------------------------------
+    The interpreter installs SardDtorHook (SardCalls.RunDtorHook). Release
+    calls it for ordinary objects (Kind=vkObject, not scopes) whose RefCount
+    reaches zero, before freeing the value, so a script-level `dtor` member
+    can run. Objects still alive at interpreter shutdown do NOT run dtor. }
+type
+  TSardDtorProc = procedure(Obj: TSardValue);
+var
+  SardDtorHook: TSardDtorProc = nil;
+
+type
   { Token record }
   TToken = record
     Kind: TTokenKind;
@@ -428,6 +440,7 @@ begin
   FMembers := nil;
   FParams := nil;
   FParamTypes := nil;
+  FDtorRunning := False;
   Parent := nil;
   Callable := False;
   SetLength(ParamDefaults, 0);
@@ -453,7 +466,26 @@ begin
   Dec(RefCount);
   if IsSingleton then Exit;
   if RefCount <= 0 then
-    Free;
+  begin
+    { Run the script-level dtor (if any) before freeing. Keep the object
+      alive across the call; if the dtor resurrects it (stores a reference)
+      RefCount stays above zero and Free is skipped. Callable values (script
+      functions) are not instances and never run a dtor. }
+    if (Kind = vkObject) and (not IsScope) and (not Callable) and
+       (not FDtorRunning) and Assigned(SardDtorHook) then
+    begin
+      RefCount := 1;
+      FDtorRunning := True;
+      try
+        SardDtorHook(Self);
+      finally
+        FDtorRunning := False;
+        Dec(RefCount);
+      end;
+    end;
+    if RefCount <= 0 then
+      Free;
+  end;
 end;
 
 procedure TSardValue.SetParent(P: TSardValue);

@@ -441,8 +441,20 @@ begin
         Value.DeclaredType := TargetType;
       end;
 
-      { Store value. }
-      if IsImmutableKind(Value.Kind) then
+      { Store value. Mutable values (arrays, objects) are copied so the
+        target gets its own state (`@` is the sharing operator). When the
+        value is uniquely owned it is a fresh temporary - e.g. the result
+        of ~Proto, [..] or a call - so store it directly (move) instead of
+        deep copying it only to free the original right away. }
+      if IsImmutableKind(Value.Kind) or
+         ((Node.Right <> nil) and (Node.Right.Kind = nkReference)) then
+      begin
+        if Owner = nil then
+          Scope.SetMember(Name, Value)
+        else
+          Owner.SetMember(Name, Value);
+      end
+      else if Value.RefCount = 1 then
       begin
         if Owner = nil then
           Scope.SetMember(Name, Value)
@@ -452,6 +464,10 @@ begin
       else
       begin
         CloneValue := Value.Clone(True);
+        { Keep the prototype/parent link on object copies so name resolution
+          inside their methods, ctors and dtors still reaches outer scopes. }
+        if Value.Kind = vkObject then
+          CloneValue.SetParent(Value.Parent);
         if Owner = nil then
           Scope.SetMember(Name, CloneValue)
         else
