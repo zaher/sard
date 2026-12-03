@@ -1,0 +1,4 @@
+// Unknown parameter name
+// ERROR: there is no parameter named `c` in f
+f : (a, b) { = a + b }
+print(f(c: 1))

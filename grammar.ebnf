@@ -292,9 +292,17 @@ literal             := integer-literal
 
 argument-list       := "(" (argument ("," argument)*)? ")"
 
-argument            := expression?
+argument            := named-argument
+                       | expression?
                        (* an omitted argument uses the parameter's
                           declared default value, or none *)
+
+named-argument      := identifier ":" expression
+                       (* fills that named parameter's slot; positional
+                          arguments must all precede named ones, unknown
+                          or duplicated names are errors, and built-in
+                          objects do not accept named arguments
+                          (GRAMMAR.md §4.7) *)
 
 array-literal       := "[" (expression ("," expression)*)? "]"
                        (* [expr] * N repeats — parsed via multiplicative

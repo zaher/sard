@@ -53,6 +53,10 @@ var
   BlockCount: Integer;
   RawArg: TSardValue;
   CallBase: TSardValue;
+  NewArgs: TSardValueArray;
+  HasNamed, SeenNamed: Boolean;
+  PosCount, Pi, PIdx, K, N, Size: Integer;
+  PName: string;
 
   function IsBuiltinCallable(Obj: TSardValue): Boolean;
   begin
@@ -168,6 +172,13 @@ begin
         begin
           if ArgNodes[I] = nil then
             Args[I] := nil
+          else if ArgNodes[I].Kind = nkNamedArg then
+          begin
+            if ArgNodes[I].Left = nil then
+              Args[I] := nil
+            else
+              Args[I] := Runtime.EvalExpression(ArgNodes[I].Left, Scope);
+          end
           else if NeedsRawArg(Callee, I) then
           begin
             RawArg := Runtime.NewValue;
@@ -177,6 +188,83 @@ begin
           end
           else
             Args[I] := Runtime.EvalExpression(ArgNodes[I], Scope);
+        end;
+
+        { Named arguments: move values into the callee's parameter slots.
+          Positional arguments fill the first slots in order; a named
+          argument fills the slot of its parameter and may not duplicate
+          one. Only user callables have parameter names. }
+        HasNamed := False;
+        for I := 0 to High(ArgNodes) do
+          if (ArgNodes[I] <> nil) and (ArgNodes[I].Kind = nkNamedArg) then
+          begin
+            HasNamed := True;
+            Break;
+          end;
+        if HasNamed then
+        begin
+          if Assigned(Callee.BuiltinHandler) then
+            raise ESardError.Create('Named arguments are not supported for built-in objects');
+          N := Callee.Params.Count;
+          PosCount := 0;
+          Size := 0;
+          SeenNamed := False;
+          for I := 0 to High(ArgNodes) do
+            if (ArgNodes[I] <> nil) and (ArgNodes[I].Kind = nkNamedArg) then
+            begin
+              SeenNamed := True;
+              PName := ArgNodes[I].Name;
+              PIdx := -1;
+              for K := 0 to N - 1 do
+                if Callee.Params[K] = PName then
+                begin
+                  PIdx := K;
+                  Break;
+                end;
+              if PIdx < 0 then
+                raise ESardError.CreateFmt('Unknown parameter: %s', [PName]);
+              if PIdx = Callee.OpenParamIndex then
+                raise ESardError.CreateFmt('Cannot pass open parameter by name: %s', [PName]);
+              if PIdx + 1 > Size then
+                Size := PIdx + 1;
+            end
+            else
+            begin
+              if SeenNamed then
+                raise ESardError.Create('Positional argument after named argument');
+              Inc(PosCount);
+            end;
+          if PosCount > Size then
+            Size := PosCount;
+          SetLength(NewArgs, Size);
+          Pi := 0;
+          for I := 0 to High(Args) do
+            if (ArgNodes[I] = nil) or (ArgNodes[I].Kind <> nkNamedArg) then
+            begin
+              NewArgs[Pi] := Args[I];
+              Args[I] := nil;
+              Inc(Pi);
+            end;
+          for I := 0 to High(Args) do
+            if (ArgNodes[I] <> nil) and (ArgNodes[I].Kind = nkNamedArg) then
+            begin
+              PName := ArgNodes[I].Name;
+              PIdx := -1;
+              for K := 0 to N - 1 do
+                if Callee.Params[K] = PName then
+                begin
+                  PIdx := K;
+                  Break;
+                end;
+              if NewArgs[PIdx] <> nil then
+                raise ESardError.CreateFmt('Duplicate argument for parameter: %s', [PName]);
+              NewArgs[PIdx] := Args[I];
+              Args[I] := nil;
+            end;
+          for I := 0 to High(Args) do
+            if Args[I] <> nil then
+              Args[I].Release;
+          Args := NewArgs;
         end;
 
         { Builtins cannot distinguish omitted arguments - supply null for empty slots }

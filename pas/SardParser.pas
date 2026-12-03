@@ -500,6 +500,8 @@ begin
 end;
 
 function TParser.ParseArgumentList: TASTNode;
+var
+  ExprNode, NamedNode: TASTNode;
 begin
   Result := NewNode(nkStatements);
   Result.Name := 'args';
@@ -509,7 +511,23 @@ begin
     if FCurrent.Kind = tkComma then
       Result.AddChild(nil)
     else
-      Result.AddChild(ParseExpression);
+    begin
+      ExprNode := ParseExpression;
+      { Named argument: name ':' expression }
+      if FCurrent.Kind = tkColon then
+      begin
+        if (ExprNode = nil) or (ExprNode.Kind <> nkIdentifier) then
+          raise MakeError('Expected parameter name before :');
+        NamedNode := NewNode(nkNamedArg);
+        NamedNode.Name := ExprNode.Name;
+        Advance; { ':' }
+        NamedNode.Left := ParseExpression;
+        FreeAndNil(ExprNode);
+        Result.AddChild(NamedNode);
+      end
+      else
+        Result.AddChild(ExprNode);
+    end;
     if FCurrent.Kind = tkComma then
       Advance
     else

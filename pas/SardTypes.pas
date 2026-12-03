@@ -43,6 +43,7 @@ type
     nkMemberAccess, nkIndexAccess, nkCall,
     nkObjectNew, nkObjectCopy, nkReference,
     nkTypeCast,
+    nkNamedArg,
     nkStatements
   );
 
@@ -370,6 +371,7 @@ begin
     nkObjectCopy: K := 'ObjectCopy';
     nkReference: K := 'Reference';
     nkTypeCast: K := 'TypeCast';
+    nkNamedArg: K := 'NamedArg';
   else
     K := 'Unknown';
   end;

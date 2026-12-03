@@ -1,0 +1,10 @@
+// Named parameters
+rect_area : (width, height) { = width * height }
+print(rect_area(height: 3, width: 4))    // 12
+print(rect_area(4, height: 3))           // 12
+
+log : (msg, level = "info") {
+    print(level + ": " + msg)
+}
+log("saved", level: "debug")             // debug: saved
+log(level: "warn", msg: "disk full")     // warn: disk full

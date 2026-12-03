@@ -1,0 +1,27 @@
+// Named parameters.
+add : (a, b) { = a + b }
+print(add(b: 2, a: 1))          // 3  (order free)
+print(add(1, b: 2))             // 3  (named after positional)
+
+// Named params combine with defaults
+greet : (name, greeting = "Hello", punct = "!") {
+    = greeting + ", " + name + punct
+}
+print(greet(name: "Zed", punct: "?"))     // Hello, Zed?
+print(greet(punct: "!!", name: "Ann"))    // Hello, Ann!!
+
+// Unfilled parameters without defaults are none
+f : (a, b) { = string(a) + "," + string(b) }
+print(f(b: 2))                  // none,2
+
+// Methods accept named parameters too
+acc : {
+    balance = 0
+    deposit : (amount, note = "none") {
+        balance = balance + amount
+        = note
+    }
+}
+a = ~acc
+print(a.deposit(amount: 100, note: "pay")) // pay
+print(a.balance)                // 100

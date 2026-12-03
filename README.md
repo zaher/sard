@@ -374,6 +374,16 @@ print(greet);       // "Hello"
 print(greet());     // "Hello"
 ```
 
+Call sites can pass arguments by parameter name. Positional arguments must
+come first; unfilled parameters use their default (or `none`):
+
+```sard
+greet : (name, greeting = "Hello") {
+    = greeting + ", " + name
+}
+print(greet(name: "Zed", greeting: "Hi"));  // Hi, Zed
+```
+
 ## Arrays
 
 ### Array Literals

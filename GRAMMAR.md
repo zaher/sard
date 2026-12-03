@@ -739,7 +739,9 @@ postfix-final        := "%"
                         | "++" | "--"
 
 argument-list        := "(" (argument ("," argument)*)? ")"
-argument             := expression?
+argument             := named-argument
+                        | expression?
+named-argument       := identifier ":" expression
 
 named-block          := identifier argument-list? block
 ```
@@ -747,7 +749,31 @@ named-block          := identifier argument-list? block
 Functions are callable objects. They can accept:
 - An argument list: `func()` or `func(a, b)`
 - An argument list with omitted arguments: `func(, b)` uses the declared default value (or `none` if none)
+- Named arguments: `func(b: 2, a: 1)` (see below)
 - Named blocks (`identifier block`): `if (cond) { } else { }`
+
+**Named Arguments:**
+
+An argument may be written `name: expression` to fill the parameter with
+that name. Rules:
+
+- Positional arguments must all come before the first named argument;
+  `func(a: 1, 2)` is an error.
+- A name must match a declared parameter (`Unknown parameter` error),
+  and a parameter may be filled only once (`Duplicate argument` error).
+- Parameters left unfilled use their declared default value, otherwise `none`.
+- An open (`name...`) parameter cannot be passed by name.
+- Built-in objects do not accept named arguments (their parameters are
+  positional by contract).
+
+```sard
+greet : (name, greeting = "Hello") {
+    = greeting + ", " + name
+}
+print(greet(name: "Zed"))                  // Hello, Zed
+print(greet("Zed", greeting: "Hi"))        // Hi, Zed
+print(greet(greeting: "Hey", name: "Ann")) // Hey, Ann
+```
 
 **Postfix Chain Rules:**
 - `postfix-access` (member/index) and `postfix-call` (argument list with optional block, or named block) are non-terminal links — further postfix operations may follow.
