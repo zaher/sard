@@ -35,6 +35,7 @@ type
     function EvalExpression(Node: TASTNode; Scope: TSardValue): TSardValue; virtual; abstract;
     function EvalStatements(Node: TASTNode; Scope: TSardValue): TSardValue; virtual; abstract;
     function EvalCall(Node: TASTNode; Scope: TSardValue): TSardValue; virtual; abstract;
+    function EvalAssign(Node: TASTNode; Scope: TSardValue): TSardValue; virtual; abstract;
     function ExecuteBlock(Body: TASTNode; Scope: TSardValue): TSardValue; virtual; abstract;
     function CoerceValue(Value: TSardValue; const TargetType: string): TSardValue; virtual; abstract;
     function IsTruthy(Value: TSardValue): Boolean; virtual; abstract;

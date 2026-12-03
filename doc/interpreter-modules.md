@@ -37,8 +37,8 @@ changing Sard's observable behavior.
 | `SardBuiltins.pas` | `print`, `if`, `while`, `loop`, `for`, `break`, `exit`, `len`, `now`, `timestamp`, `sleep`, `clock` | `SardTypes`, `SardOperators`, `SardRuntimeAPI` |
 | `SardLValues.pas` | Lvalue resolution, member/index access, array element helpers | `SardTypes`, `SardOperators`, `SardRuntimeAPI` |
 | `SardCalls.pas` | Callable invocation, closures, object construction/copy, references | `SardTypes`, `SardOperators`, `SardRuntimeAPI`, `SardLValues` |
-| `SardEval.pas` | Node dispatch, literals, identifiers, arrays, expression glue | all service units above |
-| `SardInterp.pas` | `TInterpreter` state, public API, registration, orchestration | all units above |
+| `SardEval.pas` | Node dispatch, literals, identifiers, arrays, expression glue | `SardTypes`, `SardOperators`, `SardRuntimeAPI`, `SardLValues`, `SardCalls` |
+| `SardInterp.pas` | `TInterpreter` state, public API, registration, assignment, orchestration | all units above |
 
 `SardInterp.pas` should become the composition root, not the implementation of
 every feature. A reasonable target is 500-700 lines.
@@ -72,6 +72,7 @@ type
     function EvalExpression(Node: TASTNode; Scope: TSardValue): TSardValue; virtual; abstract;
     function EvalStatements(Node: TASTNode; Scope: TSardValue): TSardValue; virtual; abstract;
     function EvalCall(Node: TASTNode; Scope: TSardValue): TSardValue; virtual; abstract;
+    function EvalAssign(Node: TASTNode; Scope: TSardValue): TSardValue; virtual; abstract;
     function ExecuteBlock(Body: TASTNode; Scope: TSardValue): TSardValue; virtual; abstract;
     function CoerceValue(Value: TSardValue; const TargetType: string): TSardValue; virtual; abstract;
     function IsTruthy(Value: TSardValue): Boolean; virtual; abstract;
@@ -186,7 +187,8 @@ Move AST dispatch into `SardEval.pas`:
 - `EvalStatements`
 
 `SardInterp.pas` keeps `Execute`, `ExecuteBlock`, `EvalExpression`, public
-services, and built-in registration.
+services, and built-in registration. `EvalAssign` also remains there for now and
+is exposed through `TSardRuntime.EvalAssign` so node dispatch can reach it.
 
 ### Phase 6 - Cleanup
 
@@ -211,8 +213,11 @@ services, and built-in registration.
 - Phase 4 - complete: calls, argument binding, object construction/copy, and
   references moved to `SardCalls.pas`; added `09_calls_objects.sard` coverage;
   FPC build and all regression tests green.
-- Phase 5 - next: extract AST dispatch and expression evaluators into
-  `SardEval.pas`.
+- Phase 5 - complete: AST dispatch, literals, identifiers, operators,
+  increment/decrement, arrays, declarations, return, casts, and statement lists
+  moved to `SardEval.pas`; `TSardRuntime` exposes `EvalAssign`; FPC build and all
+  regression tests green.
+- Phase 6 - next: remove dead `TInterpreter` wrappers and rebuild the graph.
 
 ## Risks and guards
 
