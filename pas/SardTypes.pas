@@ -97,6 +97,7 @@ type
     OpenParamIndex: Integer;
     ReturnType: string;
     HasParamList: Boolean;
+
     constructor Create(AKind: TNodeKind; const AText: string; ALine, ACol: Integer);
     destructor Destroy; override;
     procedure AddChild(Child: TASTNode);
@@ -155,6 +156,12 @@ type
     function GetMember(const Name: string): TSardValue;
     function HasLocalMember(const Name: string): Boolean;
     function TryGetLocalMember(const Name: string; out Value: TSardValue): Boolean;
+    { Walks the parent chain looking up Name. Owner receives the object that
+      defines the name, or nil when no object in the chain has it. Both the
+      result and Owner are borrowed. This is the single name-resolution walk:
+      identifiers start at the current scope, member access starts at the
+      object being accessed. }
+    function LookupMember(const Name: string; out Owner: TSardValue): TSardValue;
     function KindName: string;
     function AsString: string;
   end;
@@ -568,6 +575,8 @@ begin
   if FMembers <> nil then
     if FMembers.TryGetValue(Name, Old) then
     begin
+      if Old = Value then
+        Exit;
       if Old <> nil then Old.Release;
       FMembers[Name] := Value;
       if Value <> nil then Value.AddRef;
@@ -595,16 +604,9 @@ end;
 
 function TSardValue.GetMember(const Name: string): TSardValue;
 var
-  Curr: TSardValue;
+  Owner: TSardValue;
 begin
-  Curr := Self;
-  while Curr <> nil do
-  begin
-    if (Curr.FMembers <> nil) and Curr.FMembers.TryGetValue(Name, Result) then
-      Exit;
-    Curr := Curr.Parent;
-  end;
-  Result := nil;
+  Result := LookupMember(Name, Owner);
 end;
 
 function TSardValue.HasLocalMember(const Name: string): Boolean;
@@ -615,6 +617,25 @@ end;
 function TSardValue.TryGetLocalMember(const Name: string; out Value: TSardValue): Boolean;
 begin
   Result := (FMembers <> nil) and FMembers.TryGetValue(Name, Value);
+end;
+
+function TSardValue.LookupMember(const Name: string;
+  out Owner: TSardValue): TSardValue;
+var
+  Curr: TSardValue;
+begin
+  Curr := Self;
+  while Curr <> nil do
+  begin
+    if Curr.TryGetLocalMember(Name, Result) then
+    begin
+      Owner := Curr;
+      Exit;
+    end;
+    Curr := Curr.Parent;
+  end;
+  Owner := nil;
+  Result := nil;
 end;
 
 function TSardValue.KindName: string;

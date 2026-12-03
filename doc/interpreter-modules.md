@@ -57,6 +57,8 @@ type
     procedure SetNoAutoCall(Value: Boolean); virtual; abstract;
     function GetBreakDepth: Integer; virtual; abstract;
     procedure SetBreakDepth(Value: Integer); virtual; abstract;
+    function GetContinueDepth: Integer; virtual; abstract;
+    procedure SetContinueDepth(Value: Integer); virtual; abstract;
     function GetReturnValue: TSardValue; virtual; abstract;
     procedure SetReturnValue(Value: TSardValue); virtual; abstract;
     function GetHasReturn: Boolean; virtual; abstract;
@@ -68,7 +70,6 @@ type
   public
     function NewValue: TSardValue; virtual; abstract;
     function NewScope(Parent: TSardValue): TSardValue; virtual; abstract;
-    function FindVariable(Scope: TSardValue; const Name: string; out Owner: TSardValue): TSardValue; virtual; abstract;
     function EvalExpression(Node: TASTNode; Scope: TSardValue): TSardValue; virtual; abstract;
     function EvalStatements(Node: TASTNode; Scope: TSardValue): TSardValue; virtual; abstract;
     function EvalCall(Node: TASTNode; Scope: TSardValue): TSardValue; virtual; abstract;
@@ -80,6 +81,7 @@ type
     property Root: TSardValue read GetRoot;
     property NoAutoCall: Boolean read GetNoAutoCall write SetNoAutoCall;
     property BreakDepth: Integer read GetBreakDepth write SetBreakDepth;
+    property ContinueDepth: Integer read GetContinueDepth write SetContinueDepth;
     property ReturnValue: TSardValue read GetReturnValue write SetReturnValue;
     property HasReturn: Boolean read GetHasReturn write SetHasReturn;
     property ExitValue: TSardValue read GetExitValue write SetExitValue;
@@ -92,6 +94,10 @@ Modules depend on the abstract class, so they never `uses SardInterp`. An
 abstract class was chosen over an interface because `TObject` descendants would
 otherwise need to implement `IInterface` reference counting, which does not fit
 the interpreter's manual ownership model.
+
+Name resolution is not a runtime service: `TSardValue.LookupMember` walks the
+parent chain and is the single implementation used by identifier reads, member
+access, and lvalue resolution.
 
 Do not expose `FRoot` or other private fields directly. Add only the operations
 the modules actually need.
@@ -200,8 +206,10 @@ services, and built-in registration. `EvalAssign` is exposed through
 4. Re-run the full FPC build and regression scripts.
 5. Rebuild the graph and confirm the module structure is visible.
 
-`TInterpreter` now retains only runtime state, built-in registration, scope
-lookup, and the small `TSardRuntime` overrides required by the extracted units.
+`TInterpreter` now retains only runtime state, built-in registration, and the
+small `TSardRuntime` overrides required by the extracted units. Name lookup
+moved to `TSardValue.LookupMember`, so the composition root no longer walks
+scope chains itself.
 
 ## Progress
 
@@ -232,12 +240,12 @@ lookup, and the small `TSardRuntime` overrides required by the extracted units.
 
 | Unit | Lines |
 |---|---:|
-| `SardInterp.pas` | 307 |
-| `SardRuntimeAPI.pas` | 57 |
+| `SardInterp.pas` | 286 |
+| `SardRuntimeAPI.pas` | 56 |
 | `SardOperators.pas` | 373 |
-| `SardLValues.pas` | 480 |
-| `SardCalls.pas` | 431 |
-| `SardEval.pas` | 603 |
+| `SardLValues.pas` | 466 |
+| `SardCalls.pas` | 466 |
+| `SardEval.pas` | 619 |
 | `SardBuiltins.pas` | 666 |
 
 ## Risks and guards

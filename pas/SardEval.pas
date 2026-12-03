@@ -179,7 +179,7 @@ var
   RootMem: TSardValue;
   Called: TSardValue;
 begin
-  Obj := Runtime.FindVariable(Scope, Node.Name, Owner);
+  Obj := Scope.LookupMember(Node.Name, Owner);
   if Obj = nil then
   begin
     RootMem := Runtime.Root.GetMember(Node.Name);

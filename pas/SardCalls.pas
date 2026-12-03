@@ -352,7 +352,7 @@ var
   RootMem: TSardValue;
   Pair: TSardValuePair;
 begin
-  Proto := Runtime.FindVariable(Scope, Node.Name, Owner);
+  Proto := Scope.LookupMember(Node.Name, Owner);
   if Proto = nil then
   begin
     RootMem := Runtime.Root.GetMember(Node.Name);
@@ -362,7 +362,7 @@ begin
     raise ESardError.CreateFmt('Undefined prototype: %s', [Node.Name]);
   Result := Runtime.NewValue;
   Result.Kind := vkObject;
-  Result.Parent := Proto;
+  Result.SetParent(Proto);
   { Copy prototype members into instance so assignment clone preserves them }
   for Pair in Proto.Members do
     if Pair.Value <> nil then
@@ -377,7 +377,7 @@ var
   RootMem: TSardValue;
   Pair: TSardValuePair;
 begin
-  Proto := Runtime.FindVariable(Scope, Node.Name, Owner);
+  Proto := Scope.LookupMember(Node.Name, Owner);
   if Proto = nil then
   begin
     RootMem := Runtime.Root.GetMember(Node.Name);
@@ -387,7 +387,7 @@ begin
     raise ESardError.CreateFmt('Undefined prototype: %s', [Node.Name]);
   Result := Runtime.NewValue;
   Result.Kind := vkObject;
-  Result.Parent := nil;
+  Result.SetParent(nil);
   for Pair in Proto.Members do
   begin
     Obj := Pair.Value;
@@ -411,7 +411,6 @@ var
   Member: TSardValue;
   MemberName: string;
   Curr: TSardValue;
-  Found: Boolean;
 begin
   Member := Default(TSardValue);
   { @expr: for lvalues, return the actual stored object reference; otherwise eval expression }
@@ -423,7 +422,7 @@ begin
 
   if Node.Left.Kind = nkIdentifier then
   begin
-    Target := Runtime.FindVariable(Scope, Node.Left.Name, Owner);
+    Target := Scope.LookupMember(Node.Left.Name, Owner);
     if Target = nil then Target := Runtime.Root.GetMember(Node.Left.Name);
     if Target = nil then
       raise ESardError.CreateFmt('Undefined identifier: %s', [Node.Left.Name]);
@@ -435,22 +434,12 @@ begin
     Base := Runtime.EvalExpression(Node.Left.Left, Scope);
     try
       MemberName := Node.Left.Right.Name;
-      Found := False;
-      Curr := Base;
-      while Curr <> nil do
-      begin
-        if Curr.TryGetLocalMember(MemberName, Member) then
-        begin
-          Found := True;
-          Break;
-        end;
-        Curr := Curr.Parent;
-      end;
-      if not Found then
+      Member := Base.LookupMember(MemberName, Curr);
+      if Curr = nil then
         raise ESardError.CreateFmt('Member not found: %s', [MemberName]);
       Result := Member;
       Result.AddRef;
-      Result.Parent := Base;
+      Result.SetParent(Base);
       Base.AddRef; { keep base alive as parent? Risk of leak. For now accept. }
     finally
       Base.Release;

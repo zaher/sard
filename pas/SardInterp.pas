@@ -34,7 +34,6 @@ type
     { Shared services exposed to libraries and extracted modules ------------- }
     function NewValue: TSardValue; override;
     function NewScope(Parent: TSardValue): TSardValue; override;
-    function FindVariable(Scope: TSardValue; const Name: string; out Owner: TSardValue): TSardValue; override;
     function EvalExpression(Node: TASTNode; Scope: TSardValue): TSardValue; override;
     function EvalStatements(Node: TASTNode; Scope: TSardValue): TSardValue; override;
     function EvalCall(Node: TASTNode; Scope: TSardValue): TSardValue; override;
@@ -194,26 +193,6 @@ end;
 procedure TInterpreter.SetNoAutoCall(Value: Boolean);
 begin
   FNoAutoCall := Value;
-end;
-
-function TInterpreter.FindVariable(Scope: TSardValue; const Name: string; out Owner: TSardValue): TSardValue;
-var
-  Curr: TSardValue;
-  V: TSardValue;
-begin
-  Curr := Scope;
-  while Curr <> nil do
-  begin
-    if Curr.TryGetLocalMember(Name, V) then
-    begin
-      Owner := Curr;
-      Result := V;
-      Exit;
-    end;
-    Curr := Curr.Parent;
-  end;
-  Owner := nil;
-  Result := nil;
 end;
 
 procedure TInterpreter.Execute(Node: TASTNode);

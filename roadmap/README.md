@@ -211,9 +211,8 @@ Work in this order:
 2. Remove temporary AST allocation from ordinary runtime paths.
 3. Add name resolution and local-slot support.
 4. Add scalar value representation.
-5. Add member-access inline caches.
-6. Optimize call plans and argument binding.
-7. Consider copy-on-write only after the other improvements are measured.
+5. Optimize call plans and argument binding.
+6. Consider copy-on-write only after the other improvements are measured.
 
 Each phase should keep the existing regression suite green and should leave
 Sard's dynamic object/callable model intact.
@@ -226,10 +225,25 @@ Sard's dynamic object/callable model intact.
   - bare and parameterless calls no longer build synthetic `nkCall` AST nodes;
   - zero-argument `EvalCall` sites skip argument and block wrapper arrays;
   - the global `TSardValue` object pool has been removed;
-  - uniquely owned integer members can be incremented and accumulated in place.
+  - uniquely owned integer members can be incremented and accumulated in place;
+  - name resolution is one shared walk, `TSardValue.LookupMember`, used by
+    identifier reads, member access, and lvalue resolution. The separate
+    `FindVariable` runtime call was removed with the duplicated walks.
 - The benchmark baseline was recorded after removing the pool. Pool removal made
   the current scalar-object model slightly slower (roughly 5-15% on the loop and
   branch benchmarks), which is the expected tradeoff for keeping lifetime
   behavior simple. In-place integer updates recovered and improved the counter,
   string, and branch benchmarks without adding a value pool. Later phases should
   continue to reduce allocations directly rather than reintroducing pooling.
+- Inline name-lookup caches were built and measured twice, and both attempts
+  were dropped:
+  - caching the resolved *value* on the AST node, invalidated by a per-object
+    version counter, cost about 1-3% more than the plain walk;
+  - caching only the *defining object*, invalidated when a member name appears
+    or disappears, cost about 2-6% more.
+  The reason is that a loop body writes to the same scope object on every
+  iteration, and any member write invalidates every cached resolution that
+  walks through that object. A cached lookup only pays when it can survive
+  unrelated writes, which needs per-name slot invalidation or names resolved
+  before execution. That is the job of Phase 3 and Phase 4, so runtime caches
+  are no longer a planned step.

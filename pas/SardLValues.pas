@@ -38,10 +38,8 @@ uses
 function EvalMemberAccess(Runtime: TSardRuntime; Node: TASTNode;
   Scope: TSardValue; ForCall: Boolean): TSardValue;
 var
-  Base, Member: TSardValue;
+  Base, Member, Owner: TSardValue;
   MemberName: string;
-  Found: Boolean;
-  Curr: TSardValue;
   SavedNoAutoCall: Boolean;
 begin
   Member := Default(TSardValue);
@@ -59,18 +57,8 @@ begin
   end;
   try
     MemberName := Node.Right.Name;
-    Found := False;
-    Curr := Base;
-    while Curr <> nil do
-    begin
-      if Curr.TryGetLocalMember(MemberName, Member) then
-      begin
-        Found := True;
-        Break;
-      end;
-      Curr := Curr.Parent;
-    end;
-    if not Found then
+    Member := Base.LookupMember(MemberName, Owner);
+    if Owner = nil then
       raise ESardError.CreateFmt('Member not found: %s', [MemberName]);
     if ForCall then
     begin
@@ -99,9 +87,8 @@ end;
 function EvalActualValue(Runtime: TSardRuntime; Node: TASTNode;
   Scope: TSardValue): TSardValue;
 var
-  Base, Member, Curr: TSardValue;
+  Base, Member, Owner: TSardValue;
   MemberName: string;
-  Found: Boolean;
   IndexObj: TSardValue;
   Index: Integer;
 begin
@@ -109,9 +96,9 @@ begin
   case Node.Kind of
     nkIdentifier:
       begin
-        Result := Runtime.FindVariable(Scope, Node.Name, Base);
+        Result := Scope.LookupMember(Node.Name, Owner);
         if Result = nil then
-          Result := Runtime.Root.GetMember(Node.Name);
+          Result := Runtime.Root.LookupMember(Node.Name, Owner);
         if Result = nil then
           raise ESardError.CreateFmt('Undefined identifier: %s', [Node.Name]);
         Result.AddRef;
@@ -121,18 +108,8 @@ begin
         Base := EvalActualValue(Runtime, Node.Left, Scope);
         try
           MemberName := Node.Right.Name;
-          Found := False;
-          Curr := Base;
-          while Curr <> nil do
-          begin
-            if Curr.TryGetLocalMember(MemberName, Member) then
-            begin
-              Found := True;
-              Break;
-            end;
-            Curr := Curr.Parent;
-          end;
-          if not Found then
+          Member := Base.LookupMember(MemberName, Owner);
+          if Owner = nil then
             raise ESardError.CreateFmt('Member not found: %s', [MemberName]);
           Result := Member;
           Result.AddRef;
@@ -214,15 +191,14 @@ var
 
   function EvalActual(ANode: TASTNode): TSardValue;
   var
-    LBase, LMember, LCurr: TSardValue;
+    LBase, LMember, LOwner: TSardValue;
     LMemberName: string;
-    LFound: Boolean;
   begin
     LMember := Default(TSardValue);
     case ANode.Kind of
       nkIdentifier:
         begin
-          Result := Runtime.FindVariable(Scope, ANode.Name, LBase);
+          Result := Scope.LookupMember(ANode.Name, LBase);
           if Result = nil then
             Result := Runtime.Root.GetMember(ANode.Name);
           if Result = nil then
@@ -234,18 +210,8 @@ var
           LBase := EvalActual(ANode.Left);
           try
             LMemberName := ANode.Right.Name;
-            LFound := False;
-            LCurr := LBase;
-            while LCurr <> nil do
-            begin
-              if LCurr.TryGetLocalMember(LMemberName, LMember) then
-              begin
-                LFound := True;
-                Break;
-              end;
-              LCurr := LCurr.Parent;
-            end;
-            if not LFound then
+            LMember := LBase.LookupMember(LMemberName, LOwner);
+            if LOwner = nil then
               raise ESardError.CreateFmt('Member not found: %s', [LMemberName]);
             Result := LMember;
             Result.AddRef;
@@ -288,7 +254,7 @@ begin
   if Node.Kind = nkIdentifier then
   begin
     Name := Node.Name;
-    Existing := Runtime.FindVariable(Scope, Name, Owner);
+    Existing := Scope.LookupMember(Name, Owner);
     Result := True;
   end
   else if Node.Kind = nkMemberAccess then
@@ -406,7 +372,7 @@ begin
      (not Node.Right.Right.IsString) and (not Node.Right.Right.IsDate) and
      (Node.Right.Right.CurrencyValue = 0) and (Node.Right.Right.ColorValue = 0) and
      (Node.Right.Right.FloatValue >= -1e-15) and
-     (Node.Right.Right.FloatValue <= 1e-15) then
+      (Node.Right.Right.FloatValue <= 1e-15) then
   begin
     if Node.Right.Op = '+' then
       Existing.IntValue := Existing.IntValue + Node.Right.Right.IntValue

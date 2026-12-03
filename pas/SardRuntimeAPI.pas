@@ -33,7 +33,6 @@ type
   public
     function NewValue: TSardValue; virtual; abstract;
     function NewScope(Parent: TSardValue): TSardValue; virtual; abstract;
-    function FindVariable(Scope: TSardValue; const Name: string; out Owner: TSardValue): TSardValue; virtual; abstract;
     function EvalExpression(Node: TASTNode; Scope: TSardValue): TSardValue; virtual; abstract;
     function EvalStatements(Node: TASTNode; Scope: TSardValue): TSardValue; virtual; abstract;
     function EvalCall(Node: TASTNode; Scope: TSardValue): TSardValue; virtual; abstract;
