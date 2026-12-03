@@ -1,0 +1,30 @@
+// Phase 3 regression: member/index lvalues and in-place updates.
+
+box : {
+    value : integer = 1
+}
+
+b = ~box
+print("initial", b.value)
+
+b.value = 7
+print("assigned", b.value)
+
+print("prefix-member", ++b.value)
+print("after-prefix", b.value)
+print("postfix-member", b.value++)
+print("after-postfix", b.value)
+
+holder : {
+    cells = [0, 0, 0]
+}
+
+h = ~holder
+h.cells[0] = 11
+h.cells[1] = 22
+print("cell-assign", h.cells[0], h.cells[1], h.cells[2])
+
+print("prefix-index", ++h.cells[2])
+print("after-prefix-index", h.cells[2])
+print("postfix-index", h.cells[2]++)
+print("after-postfix-index", h.cells[2])

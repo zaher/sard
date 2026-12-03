@@ -1,0 +1,627 @@
+unit SardBuiltins;
+
+{$ifdef FPC}
+{$mode delphi}{$H+}
+{$endif}
+
+interface
+
+uses
+  SysUtils, DateUtils,
+  {$ifndef fpc}
+  Windows,
+  {$endif}
+  SardTypes, SardRuntimeAPI, SardOperators;
+
+function BuiltInPrint(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
+function BuiltInIf(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
+function BuiltInWhile(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
+function BuiltInLoop(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
+function BuiltInFor(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
+function BuiltInBreak(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
+function BuiltInExit(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
+function BuiltInLen(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
+function BuiltInNow(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
+function BuiltInTimestamp(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
+function BuiltInSleep(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
+function BuiltInClock(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
+
+implementation
+function BuiltInPrint(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
+var
+  I: Integer;
+  S: string;
+begin
+  S := '';
+  for I := 0 to High(Args) do
+  begin
+    if I > 0 then S := S + ' ';
+    S := S + Args[I].AsString;
+  end;
+  WriteLn(S);
+  Result := NullValue;
+end;
+
+function BuiltInIf(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
+var
+  CondValue: Boolean;
+  I: Integer;
+  BlockNode: TASTNode;
+  BodyBlock: TASTNode;
+  ElseIfCond: TSardValue;
+  InterpObj: TSardRuntime;
+
+  function ExecuteBody(Body: TASTNode): TSardValue;
+  begin
+    Result := InterpObj.ExecuteBlock(Body, Scope);
+    if Result = nil then
+      Result := InterpObj.NewValue;
+  end;
+
+begin
+  InterpObj := TSardRuntime(Interp);
+  CondValue := True;
+  if Length(Args) > 0 then
+    CondValue := InterpObj.IsTruthy(Args[0]);
+
+  BodyBlock := nil;
+  if Blocks <> nil then
+  begin
+    for I := 0 to Blocks.ChildCount - 1 do
+    begin
+      BlockNode := Blocks.Children[I];
+      if BlockNode.Name = '' then
+        BodyBlock := BlockNode;
+    end;
+  end;
+
+  Result := NullValue;
+
+  if CondValue then
+  begin
+    if BodyBlock <> nil then
+    begin
+      Result.Release;
+      Result := ExecuteBody(BodyBlock);
+    end;
+  end
+  else if Blocks <> nil then
+  begin
+    for I := 0 to Blocks.ChildCount - 1 do
+    begin
+      BlockNode := Blocks.Children[I];
+      if BlockNode.Name = '' then
+        Continue;
+      if LowerCase(BlockNode.Name) = 'else-if' then
+      begin
+        ElseIfCond := InterpObj.EvalExpression(BlockNode.Left, Scope);
+        try
+          if InterpObj.IsTruthy(ElseIfCond) then
+          begin
+            Result.Release;
+            Result := ExecuteBody(BlockNode);
+            Break;
+          end;
+        finally
+          ElseIfCond.Release;
+        end;
+      end
+      else if LowerCase(BlockNode.Name) = 'else' then
+      begin
+        Result.Release;
+        Result := ExecuteBody(BlockNode);
+        Break;
+      end;
+    end;
+  end;
+end;
+
+function BuiltInWhile(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
+var
+  CondValue: Boolean;
+  I: Integer;
+  BlockNode: TASTNode;
+  BodyBlock, ElseBlock: TASTNode;
+  Ret: TSardValue;
+  HasCondition: Boolean;
+  LoopDepth: Integer;
+  BodyResult: TSardValue;
+  InterpObj: TSardRuntime;
+
+  function EvalCondition: Boolean;
+  var
+    CondVal: TSardValue;
+  begin
+    if HasCondition then
+    begin
+      if (Length(Args) > 0) and (Args[0] <> nil) and (Args[0].Kind = vkRawArg) then
+      begin
+        CondVal := InterpObj.EvalExpression(Args[0].RawNode, Scope);
+        try
+          Result := InterpObj.IsTruthy(CondVal);
+        finally
+          CondVal.Release;
+        end;
+      end
+      else if Length(Args) > 0 then
+        Result := InterpObj.IsTruthy(Args[0])
+      else
+        Result := True;
+    end
+    else
+      Result := True;
+  end;
+
+begin
+  InterpObj := TSardRuntime(Interp);
+  HasCondition := Length(Args) > 0;
+  BodyBlock := nil;
+  ElseBlock := nil;
+  if Blocks <> nil then
+  begin
+    for I := 0 to Blocks.ChildCount - 1 do
+    begin
+      BlockNode := Blocks.Children[I];
+      if BlockNode.Name = '' then
+        BodyBlock := BlockNode
+      else if LowerCase(BlockNode.Name) = 'else' then
+        ElseBlock := BlockNode;
+    end;
+  end;
+
+  Result := InterpObj.NewValue;
+  Result.Kind := vkNull;
+
+  CondValue := EvalCondition;
+
+  if not CondValue then
+  begin
+    if ElseBlock <> nil then
+    begin
+      Result.Release;
+      Ret := InterpObj.ExecuteBlock(ElseBlock, Scope);
+      if Ret <> nil then Result := Ret else Result := InterpObj.NewValue;
+    end;
+    Exit;
+  end;
+
+  if BodyBlock = nil then Exit;
+
+  InterpObj.BreakDepth := InterpObj.BreakDepth + 1;
+  LoopDepth := InterpObj.BreakDepth;
+  try
+    while EvalCondition do
+    begin
+      BodyResult := InterpObj.ExecuteBlock(BodyBlock, Scope);
+      if BodyResult <> nil then
+      begin
+        Result.Release;
+        Result := BodyResult;
+      end;
+      if InterpObj.BreakDepth < LoopDepth then
+      begin
+        InterpObj.BreakDepth := LoopDepth;
+        Break;
+      end;
+      if InterpObj.HasReturn then Break;
+      if InterpObj.HasExit then Break;
+    end;
+  finally
+    if InterpObj.BreakDepth >= LoopDepth then
+      InterpObj.BreakDepth := InterpObj.BreakDepth - 1;
+  end;
+end;
+
+function BuiltInLoop(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
+var
+  Count: Int64;
+  CountKnown: Boolean;
+  I: Integer;
+  BlockNode: TASTNode;
+  BodyBlock: TASTNode;
+  NewScopeObj: TSardValue;
+  SavedReturn: TSardValue;
+  SavedHasReturn: Boolean;
+  LoopDepth: Integer;
+  BodyResult: TSardValue;
+  CountObj: TSardValue;
+  Coerced: TSardValue;
+  IndexValue: TSardValue;
+  VarName: string;
+  HaveVarName: Boolean;
+  Iteration: Int64;
+  InterpObj: TSardRuntime;
+
+  function BodyFinished: Boolean;
+  begin
+    Result := False;
+    if InterpObj.BreakDepth < LoopDepth then
+    begin
+      InterpObj.BreakDepth := LoopDepth;
+      Result := True;
+      Exit;
+    end;
+    if InterpObj.HasReturn then Result := True;
+    if InterpObj.HasExit then Result := True;
+  end;
+
+  procedure ExecuteBody(IterationScope: TSardValue);
+  begin
+    SavedReturn := InterpObj.ReturnValue;
+    SavedHasReturn := InterpObj.HasReturn;
+    InterpObj.ReturnValue := nil;
+    InterpObj.HasReturn := False;
+    try
+      BodyResult := InterpObj.EvalStatements(BodyBlock, IterationScope);
+    finally
+      if InterpObj.ReturnValue <> nil then InterpObj.ReturnValue.Release;
+      InterpObj.ReturnValue := SavedReturn;
+      InterpObj.HasReturn := SavedHasReturn;
+    end;
+    if BodyResult <> nil then
+    begin
+      Result.Release;
+      Result := BodyResult;
+    end;
+  end;
+
+begin
+  InterpObj := TSardRuntime(Interp);
+  BodyBlock := nil;
+  if Blocks <> nil then
+  begin
+    for I := 0 to Blocks.ChildCount - 1 do
+    begin
+      BlockNode := Blocks.Children[I];
+      if BlockNode.Name = '' then
+        BodyBlock := BlockNode;
+    end;
+  end;
+
+  // Determine count. When no argument is supplied (loop { ... } or loop() { ... })
+  //  the loop runs forever. A supplied count of 0 or negative still skips the body.
+  CountKnown := False;
+  Count := 0;
+  HaveVarName := False;
+  VarName := '';
+  if Length(Args) > 0 then
+  begin
+    CountObj := Args[0];
+    if (CountObj <> nil) and (CountObj.Kind <> vkNull) then
+    begin
+      if CountObj.Kind = vkInteger then
+        Count := CountObj.IntValue
+      else if CountObj.Kind = vkNumber then
+        Count := Trunc(CountObj.FloatValue)
+      else if CountObj.Kind = vkString then
+      begin
+        Coerced := InterpObj.CoerceValue(CountObj, 'integer');
+        try
+          Count := Coerced.IntValue;
+        finally
+          Coerced.Release;
+        end;
+      end
+      else
+        raise ESardError.CreateFmt('loop count must be an integer, got %s', [CountObj.KindName]);
+      CountKnown := True;
+    end;
+  end;
+
+  { Optional second argument: an identifier that names the loop index variable. }
+  if Length(Args) > 1 then
+  begin
+    if (Args[1] <> nil) and (Args[1].Kind = vkRawArg) and
+       (Args[1].RawNode <> nil) and (Args[1].RawNode.Kind = nkIdentifier) then
+    begin
+      VarName := LowerCase(Args[1].RawNode.Name);
+      HaveVarName := True;
+    end
+    else
+      raise ESardError.Create('loop second argument must be a variable name');
+  end;
+
+  Result := InterpObj.NewValue;
+  Result.Kind := vkNull;
+
+  if BodyBlock = nil then Exit;
+
+  { Pre-allocate index value to avoid per-iteration heap allocation }
+  IndexValue := nil;
+  if HaveVarName and CountKnown then
+  begin
+    IndexValue := InterpObj.NewValue;
+    IndexValue.Kind := vkInteger;
+  end;
+
+  InterpObj.BreakDepth := InterpObj.BreakDepth + 1;
+  LoopDepth := InterpObj.BreakDepth;
+  try
+    if not CountKnown then
+    begin
+      { Reuse a single iteration scope; clear members between iterations to
+        preserve fresh-scope semantics. Closures created in the body capture
+        this shared scope (a known tradeoff for speed). }
+      NewScopeObj := InterpObj.NewScope(Scope);
+      try
+        while True do
+        begin
+          ExecuteBody(NewScopeObj);
+          if BodyFinished then Break;
+          NewScopeObj.ClearMembers;
+        end;
+      finally
+        NewScopeObj.Release;
+      end;
+    end
+    else
+    begin
+      NewScopeObj := InterpObj.NewScope(Scope);
+      try
+        for Iteration := 0 to Count - 1 do
+        begin
+          if HaveVarName then
+          begin
+            IndexValue.IntValue := Iteration;
+            NewScopeObj.SetMember(VarName, IndexValue);
+          end;
+          ExecuteBody(NewScopeObj);
+          if BodyFinished then Break;
+          NewScopeObj.ClearMembers;
+        end;
+      finally
+        NewScopeObj.Release;
+      end;
+    end;
+  finally
+    if IndexValue <> nil then IndexValue.Release;
+    if InterpObj.BreakDepth >= LoopDepth then
+      InterpObj.BreakDepth := InterpObj.BreakDepth - 1;
+  end;
+end;
+
+function BuiltInFor(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
+var
+  I: Integer;
+  BlockNode: TASTNode;
+  BodyBlock: TASTNode;
+  NewScopeObj: TSardValue;
+  SavedReturn: TSardValue;
+  SavedHasReturn: Boolean;
+  LoopDepth: Integer;
+  BodyResult: TSardValue;
+  Container: TSardValue;
+  VarName: string;
+  ElemValue: TSardValue;
+  Ch: Char;
+  LenValue: Integer;
+  StrValue: string;
+  InterpObj: TSardRuntime;
+
+  procedure ExecuteBody(IterationScope: TSardValue);
+  begin
+    SavedReturn := InterpObj.ReturnValue;
+    SavedHasReturn := InterpObj.HasReturn;
+    InterpObj.ReturnValue := nil;
+    InterpObj.HasReturn := False;
+    try
+      BodyResult := InterpObj.EvalStatements(BodyBlock, IterationScope);
+    finally
+      if InterpObj.ReturnValue <> nil then InterpObj.ReturnValue.Release;
+      InterpObj.ReturnValue := SavedReturn;
+      InterpObj.HasReturn := SavedHasReturn;
+    end;
+    if BodyResult <> nil then
+    begin
+      Result.Release;
+      Result := BodyResult;
+    end;
+  end;
+
+  function BodyFinished: Boolean;
+  begin
+    Result := False;
+    if InterpObj.BreakDepth < LoopDepth then
+    begin
+      InterpObj.BreakDepth := LoopDepth;
+      Result := True;
+      Exit;
+    end;
+    if InterpObj.HasReturn then Result := True;
+    if InterpObj.HasExit then Result := True;
+  end;
+
+begin
+  InterpObj := TSardRuntime(Interp);
+  BodyBlock := nil;
+  if Blocks <> nil then
+  begin
+    for I := 0 to Blocks.ChildCount - 1 do
+    begin
+      BlockNode := Blocks.Children[I];
+      if BlockNode.Name = '' then
+        BodyBlock := BlockNode;
+    end;
+  end;
+
+  if Length(Args) < 2 then
+    raise ESardError.Create('for requires two arguments: collection and variable name');
+
+  Container := Args[0];
+  if Container = nil then
+    raise ESardError.Create('for collection is nil');
+
+  if (Args[1] = nil) or (Args[1].Kind <> vkRawArg) or (Args[1].RawNode = nil) or (Args[1].RawNode.Kind <> nkIdentifier) then
+    raise ESardError.Create('for second argument must be a variable name');
+
+  VarName := LowerCase(Args[1].RawNode.Name);
+
+  Result := InterpObj.NewValue;
+  Result.Kind := vkNull;
+
+  if BodyBlock = nil then Exit;
+
+  InterpObj.BreakDepth := InterpObj.BreakDepth + 1;
+  LoopDepth := InterpObj.BreakDepth;
+  try
+    if Container.Kind = vkArray then
+    begin
+      { Reuse a single iteration scope; clear members between iterations. }
+      NewScopeObj := InterpObj.NewScope(Scope);
+      try
+        for I := 0 to Container.ArrayItems.Count - 1 do
+        begin
+          ElemValue := TSardValue(Container.ArrayItems[I]);
+          if IsImmutableKind(ElemValue.Kind) then
+            ElemValue.AddRef
+          else
+            ElemValue := ElemValue.Clone(True);
+          try
+            NewScopeObj.ClearMembers;
+            NewScopeObj.SetMember(VarName, ElemValue);
+            ExecuteBody(NewScopeObj);
+            if BodyFinished then Break;
+          finally
+            ElemValue.Release;
+          end;
+        end;
+      finally
+        NewScopeObj.Release;
+      end;
+    end
+    else if Container.Kind = vkString then
+    begin
+      StrValue := Container.StrValue;
+      LenValue := Length(StrValue);
+      NewScopeObj := InterpObj.NewScope(Scope);
+      try
+        for I := 1 to LenValue do
+        begin
+          Ch := StrValue[I];
+          ElemValue := InterpObj.NewValue;
+          ElemValue.Kind := vkString;
+          ElemValue.StrValue := Ch;
+          try
+            NewScopeObj.ClearMembers;
+            NewScopeObj.SetMember(VarName, ElemValue);
+            ExecuteBody(NewScopeObj);
+            if BodyFinished then Break;
+          finally
+            ElemValue.Release;
+          end;
+        end;
+      finally
+        NewScopeObj.Release;
+      end;
+    end
+    else
+      raise ESardError.CreateFmt('for requires an array or string, got %s', [Container.KindName]);
+  finally
+    if InterpObj.BreakDepth >= LoopDepth then
+      InterpObj.BreakDepth := InterpObj.BreakDepth - 1;
+  end;
+end;
+
+function BuiltInBreak(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
+var
+  InterpObj: TSardRuntime;
+begin
+  InterpObj := TSardRuntime(Interp);
+  if InterpObj.BreakDepth > 0 then
+    InterpObj.BreakDepth := InterpObj.BreakDepth - 1
+  else
+    raise ESardError.Create('break outside loop');
+  Result := InterpObj.NewValue;
+  Result.Kind := vkNull;
+end;
+
+function BuiltInExit(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
+var
+  InterpObj: TSardRuntime;
+begin
+  InterpObj := TSardRuntime(Interp);
+  if InterpObj.ExitValue <> nil then InterpObj.ExitValue.Release;
+  if Length(Args) > 0 then
+    InterpObj.ExitValue := Args[0].Clone(True)
+  else
+  begin
+    InterpObj.ExitValue := InterpObj.NewValue;
+    InterpObj.ExitValue.Kind := vkNull;
+  end;
+  InterpObj.HasExit := True;
+  Result := InterpObj.ExitValue.Clone(False);
+end;
+
+function BuiltInLen(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
+var
+  Arg: TSardValue;
+  InterpObj: TSardRuntime;
+begin
+  InterpObj := TSardRuntime(Interp);
+  if Length(Args) < 1 then
+    raise ESardError.Create('len requires one argument');
+  Arg := Args[0];
+  Result := InterpObj.NewValue;
+  Result.Kind := vkInteger;
+  if Arg.Kind = vkArray then
+    Result.IntValue := Arg.ArrayItems.Count
+  else if Arg.Kind = vkString then
+    Result.IntValue := Length(Arg.StrValue)
+  else
+  begin
+    Result.Release;
+    raise ESardError.CreateFmt('len requires an array or string, got %s', [Arg.KindName]);
+  end;
+end;
+
+function BuiltInNow(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
+var
+  InterpObj: TSardRuntime;
+begin
+  InterpObj := TSardRuntime(Interp);
+  Result := InterpObj.NewValue;
+  Result.Kind := vkDate;
+  Result.FloatValue := Now;
+end;
+
+function BuiltInTimestamp(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
+var
+  InterpObj: TSardRuntime;
+begin
+  InterpObj := TSardRuntime(Interp);
+  Result := InterpObj.NewValue;
+  Result.Kind := vkInteger;
+  Result.IntValue := DateTimeToUnix(Now);
+end;
+
+function BuiltInSleep(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
+var
+  Ms: Int64;
+  InterpObj: TSardRuntime;
+begin
+  InterpObj := TSardRuntime(Interp);
+  if Length(Args) < 1 then
+    raise ESardError.Create('sleep requires one argument');
+  if Args[0].Kind = vkInteger then
+    Ms := Args[0].IntValue
+  else if Args[0].Kind = vkNumber then
+    Ms := Trunc(Args[0].FloatValue)
+  else
+    raise ESardError.CreateFmt('sleep requires an integer, got %s', [Args[0].KindName]);
+  if Ms < 0 then Ms := 0;
+  SysUtils.Sleep(Ms);
+  Result := InterpObj.NewValue;
+  Result.Kind := vkNull;
+end;
+
+function BuiltInClock(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
+var
+  InterpObj: TSardRuntime;
+begin
+  InterpObj := TSardRuntime(Interp);
+  Result := InterpObj.NewValue;
+  Result.Kind := vkInteger;
+  Result.IntValue := Int64(GetTickCount64);
+end;
+
+end.

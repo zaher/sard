@@ -1,0 +1,36 @@
+// Phase 0 regression: if/else, while, loop, for, and break.
+
+x = 5
+if (x > 0) {
+    print("if-positive")
+}
+if (x > 10) {
+    print("if-large")
+} else {
+    print("else-small")
+}
+
+i = 0
+while (i < 3) {
+    print("while", i)
+    i += 1
+}
+
+loop(3) {
+    print("loop")
+}
+
+loop(3, j) {
+    print("loop-index", j)
+}
+
+for([10, 20, 30], v) {
+    print("for", v)
+}
+
+loop(5, k) {
+    if (k == 2) {
+        break
+    }
+    print("break", k)
+}

@@ -1,0 +1,219 @@
+# Sard Interpreter Module Split Plan
+
+## Why
+
+`pas/SardInterp.pas` is 2,562 lines and carries too many responsibilities:
+
+- interpreter state and execution entry points
+- scope creation and variable lookup
+- AST dispatch and literal/identifier evaluation
+- lvalue, member, index, and assignment handling
+- calls, closures, objects, copying, and references
+- operators, coercion, comparison, and truthiness
+- built-in functions and control-flow constructs
+
+The goal is smaller, focused units with a clear dependency direction, without
+changing Sard's observable behavior.
+
+## Constraints
+
+- FPC is the build compiler; the code must stay Delphi-compatible.
+- Pascal has no partial classes. A class cannot be split across units, so
+  modules must expose standalone functions or services that receive the
+  interpreter state explicitly.
+- Avoid circular unit references. Dependencies must point downward:
+  values/types -> services -> evaluator -> orchestration.
+- Preserve `TSardValue` reference-counting and ownership rules exactly.
+- Every phase must compile with FPC and pass the existing scripts before the
+  next phase starts.
+
+## Target units
+
+| Unit | Responsibility | Depends on |
+|---|---|---|
+| `SardTypes.pas` | Values, AST nodes, token kinds, errors, handler signature | RTL only |
+| `SardRuntimeAPI.pas` | Narrow abstract runtime class of interpreter services used by modules | `SardTypes` |
+| `SardOperators.pas` | Binary/unary operators, coercion, comparison, truthiness, immutable-kind helper | `SardTypes` |
+| `SardBuiltins.pas` | `print`, `if`, `while`, `loop`, `for`, `break`, `exit`, `len`, `now`, `timestamp`, `sleep`, `clock` | `SardTypes`, `SardOperators`, `SardRuntimeAPI` |
+| `SardLValues.pas` | Lvalue resolution, member/index access, array element helpers | `SardTypes`, `SardOperators`, `SardRuntimeAPI` |
+| `SardCalls.pas` | Callable invocation, closures, object construction/copy, references | `SardTypes`, `SardRuntimeAPI` |
+| `SardEval.pas` | Node dispatch, literals, identifiers, arrays, expression glue | all service units above |
+| `SardInterp.pas` | `TInterpreter` state, public API, registration, orchestration | all units above |
+
+`SardInterp.pas` should become the composition root, not the implementation of
+every feature. A reasonable target is 500-700 lines.
+
+## Key design decision: runtime services
+
+The current built-ins already receive `Interp: TObject` to avoid a circular
+unit reference. Extend that pattern into a small explicit contract:
+
+```pascal
+type
+  TSardRuntime = class(TObject)
+  protected
+    function GetRoot: TSardValue; virtual; abstract;
+    function GetNoAutoCall: Boolean; virtual; abstract;
+    procedure SetNoAutoCall(Value: Boolean); virtual; abstract;
+    function GetBreakDepth: Integer; virtual; abstract;
+    procedure SetBreakDepth(Value: Integer); virtual; abstract;
+    function GetReturnValue: TSardValue; virtual; abstract;
+    procedure SetReturnValue(Value: TSardValue); virtual; abstract;
+    function GetHasReturn: Boolean; virtual; abstract;
+    procedure SetHasReturn(Value: Boolean); virtual; abstract;
+    function GetExitValue: TSardValue; virtual; abstract;
+    procedure SetExitValue(Value: TSardValue); virtual; abstract;
+    function GetHasExit: Boolean; virtual; abstract;
+    procedure SetHasExit(Value: Boolean); virtual; abstract;
+  public
+    function NewValue: TSardValue; virtual; abstract;
+    function NewScope(Parent: TSardValue): TSardValue; virtual; abstract;
+    function FindVariable(Scope: TSardValue; const Name: string; out Owner: TSardValue): TSardValue; virtual; abstract;
+    function EvalExpression(Node: TASTNode; Scope: TSardValue): TSardValue; virtual; abstract;
+    function EvalStatements(Node: TASTNode; Scope: TSardValue): TSardValue; virtual; abstract;
+    function EvalCall(Node: TASTNode; Scope: TSardValue): TSardValue; virtual; abstract;
+    function ExecuteBlock(Body: TASTNode; Scope: TSardValue): TSardValue; virtual; abstract;
+    function CoerceValue(Value: TSardValue; const TargetType: string): TSardValue; virtual; abstract;
+    function IsTruthy(Value: TSardValue): Boolean; virtual; abstract;
+
+    property Root: TSardValue read GetRoot;
+    property NoAutoCall: Boolean read GetNoAutoCall write SetNoAutoCall;
+    property BreakDepth: Integer read GetBreakDepth write SetBreakDepth;
+    property ReturnValue: TSardValue read GetReturnValue write SetReturnValue;
+    property HasReturn: Boolean read GetHasReturn write SetHasReturn;
+    property ExitValue: TSardValue read GetExitValue write SetExitValue;
+    property HasExit: Boolean read GetHasExit write SetHasExit;
+  end;
+```
+
+`TInterpreter` descends from `TSardRuntime` and overrides these services.
+Modules depend on the abstract class, so they never `uses SardInterp`. An
+abstract class was chosen over an interface because `TObject` descendants would
+otherwise need to implement `IInterface` reference counting, which does not fit
+the interpreter's manual ownership model.
+
+Do not expose `FRoot` or other private fields directly. Add only the operations
+the modules actually need.
+
+## Phases
+
+### Phase 0 - Baseline
+
+1. Add focused regression scripts under `tests/` for:
+   - core expressions and operators
+   - scopes and closures
+   - calls and named blocks
+   - objects, copying, and references
+   - built-in control flow
+   - arrays and assignment
+2. Record current outputs so behavior changes are visible.
+3. Compile with FPC and run every script before touching code.
+
+### Phase 1 - Pure helpers
+
+Extract stateless helpers first:
+
+- `IsImmutableKind`
+- `ApplyOperator`
+- `ApplyUnary`
+- `CoerceValue`
+- `IsTruthy`
+- `ObjectsEqual`
+- `CompareValues`
+
+Put them in `SardOperators.pas`. Leave thin `TInterpreter` wrappers in place so
+existing callers keep working. This phase is low risk because it moves logic
+without changing dispatch.
+
+### Phase 2 - Built-ins and control flow
+
+Move `BuiltInPrint`, `BuiltInIf`, `BuiltInWhile`, `BuiltInLoop`, `BuiltInFor`,
+`BuiltInBreak`, `BuiltInExit`, `BuiltInLen`, `BuiltInNow`, `BuiltInTimestamp`,
+`BuiltInSleep`, and `BuiltInClock` into `SardBuiltins.pas`.
+
+Register them from `SardInterp.pas` through `TSardRuntime`. Keep the
+`TBuiltinHandler` signature stable for now so `SardLibrary.pas` and
+`SardMath.pas` do not need changes.
+
+### Phase 3 - Lvalues, members, and assignment
+
+Move these responsibilities into `SardLValues.pas`:
+
+- `EvalLValue`
+- `EvalMemberAccess`
+- `EvalIndexAccess`
+- `EvalActualValue`
+- `GetArrayElement`
+- `SetArrayElement`
+
+`EvalAssign`, `EvalReference`, and the increment/decrement evaluators stay in
+`SardInterp.pas` for now; they consume the extracted lvalue helpers through thin
+`TInterpreter` wrappers.
+
+### Phase 4 - Calls and objects
+
+Move these responsibilities into `SardCalls.pas`:
+
+- `CallUserCallable`
+- `EvalCall`
+- `EvalObjectNew`
+- `EvalObjectCopy`
+- `EvalReference`
+- closure capture and argument binding helpers
+
+This is the highest-risk phase because it touches scopes, reference counting,
+and callable objects. Keep ownership changes out of this phase.
+
+### Phase 5 - Evaluator
+
+Move AST dispatch into `SardEval.pas`:
+
+- `EvalNode`
+- `EvalLiteral`
+- `EvalIdentifier`
+- `EvalBinary`
+- `EvalUnary`
+- `EvalPrefixIncDec`
+- `EvalPostfixIncDec`
+- `EvalArray`
+- `EvalTypeCast`
+- `EvalReturn`
+- `EvalDeclare`
+- `EvalStatements`
+
+`SardInterp.pas` keeps `Execute`, `ExecuteBlock`, `EvalExpression`, public
+services, and built-in registration.
+
+### Phase 6 - Cleanup
+
+1. Shrink `SardInterp.pas` to orchestration and state.
+2. Remove temporary thin wrappers that no longer earn their keep.
+3. Re-run the full FPC build and regression scripts.
+4. Rebuild the graph and confirm the module structure is visible.
+
+## Progress
+
+- Phase 0 - complete: regression scripts under `tests/`, exact-output
+  comparison, all green against the baseline.
+- Phase 1 - complete: pure helpers moved to `SardOperators.pas`; thin
+  `TInterpreter` wrappers retained; FPC build and regression tests green.
+- Phase 2 - complete: built-ins and control flow moved to `SardBuiltins.pas`
+  behind `TSardRuntime`; added `07_builtins.sard` coverage; FPC build and all
+  regression tests green.
+- Phase 3 - complete: lvalues, member/index access, and array element helpers
+  moved to `SardLValues.pas`; `TSardRuntime` now exposes variable lookup, root,
+  auto-call state, and calls; added `08_lvalues.sard` coverage; FPC build and
+  all regression tests green.
+- Phase 4 - next: extract calls, object construction/copy, and references into
+  `SardCalls.pas`.
+
+## Risks and guards
+
+- **Circular units:** solved by `SardRuntimeAPI.pas`; never `uses SardInterp`
+  from a service unit.
+- **Private-state access:** expose the smallest possible interface, not fields.
+- **Reference counting:** do not change `TSardValue` ownership while moving
+  code; separate refactors from behavior changes.
+- **FPC/Delphi differences:** compile with FPC after every phase and keep the
+  Delphi-compatible constructs already used by the project.
+- **Large diffs:** one phase per task/commit, with tests green between phases.

@@ -1,0 +1,354 @@
+unit SardLValues;
+
+{$ifdef FPC}
+{$mode delphi}{$H+}
+{$endif}
+
+interface
+
+uses
+  SardTypes, SardRuntimeAPI;
+
+{ Resolve an assignment/increment target. Returns False when the node is not an
+  assignable lvalue. The caller owns Owner when OwnerOwned is True and does not
+  own Existing. }
+function EvalLValue(Runtime: TSardRuntime; Node: TASTNode; Scope: TSardValue;
+  out Owner: TSardValue; out Name: string; out Index: Integer;
+  out IsIndexed: Boolean; out OwnerOwned: Boolean;
+  out Existing: TSardValue): Boolean;
+
+function EvalMemberAccess(Runtime: TSardRuntime; Node: TASTNode;
+  Scope: TSardValue; ForCall: Boolean): TSardValue;
+function EvalActualValue(Runtime: TSardRuntime; Node: TASTNode;
+  Scope: TSardValue): TSardValue;
+function EvalIndexAccess(Runtime: TSardRuntime; Node: TASTNode;
+  Scope: TSardValue; ForAssign: Boolean): TSardValue;
+
+function GetArrayElement(Arr: TSardValue; Index: Integer): TSardValue;
+procedure SetArrayElement(Arr: TSardValue; Index: Integer; Value: TSardValue);
+
+implementation
+
+uses
+  SysUtils, SardOperators;
+
+function EvalMemberAccess(Runtime: TSardRuntime; Node: TASTNode;
+  Scope: TSardValue; ForCall: Boolean): TSardValue;
+var
+  Base, Member: TSardValue;
+  MemberName: string;
+  Found: Boolean;
+  Curr: TSardValue;
+  CallNode: TASTNode;
+  SavedNoAutoCall: Boolean;
+begin
+  Member := Default(TSardValue);
+  { The base of a member access is used as an object, not invoked, even if it
+    happens to be a parameterless callable. }
+  SavedNoAutoCall := Runtime.NoAutoCall;
+  Runtime.NoAutoCall := True;
+  try
+    if ForCall then
+      Base := EvalActualValue(Runtime, Node.Left, Scope)
+    else
+      Base := Runtime.EvalExpression(Node.Left, Scope);
+  finally
+    Runtime.NoAutoCall := SavedNoAutoCall;
+  end;
+  try
+    MemberName := Node.Right.Name;
+    Found := False;
+    Curr := Base;
+    while Curr <> nil do
+    begin
+      if Curr.TryGetLocalMember(MemberName, Member) then
+      begin
+        Found := True;
+        Break;
+      end;
+      Curr := Curr.Parent;
+    end;
+    if not Found then
+      raise ESardError.CreateFmt('Member not found: %s', [MemberName]);
+    if ForCall then
+    begin
+      { Return actual member for a direct call. Caller (EvalCall) supplies the receiver. }
+      Result := Member;
+      Result.AddRef;
+    end
+    else
+    begin
+      Result := Member.Clone(False);
+      Result.SetParent(Base);
+      { Parameterless methods can be invoked without parentheses. }
+      if (not Runtime.NoAutoCall) and Result.Callable and (Result.Params.Count = 0) then
+      begin
+        Result.Release;
+        CallNode := TASTNode.Create(nkCall, '', Node.TokenLine, Node.TokenCol);
+        try
+          CallNode.Left := Node;
+          Result := Runtime.EvalCall(CallNode, Scope);
+        finally
+          CallNode.Left := nil;
+          CallNode.Free;
+        end;
+      end;
+    end;
+  finally
+    Base.Release;
+  end;
+end;
+
+function EvalActualValue(Runtime: TSardRuntime; Node: TASTNode;
+  Scope: TSardValue): TSardValue;
+var
+  Base, Member, Curr: TSardValue;
+  MemberName: string;
+  Found: Boolean;
+  IndexObj: TSardValue;
+  Index: Integer;
+begin
+  Member := Default(TSardValue);
+  case Node.Kind of
+    nkIdentifier:
+      begin
+        Result := Runtime.FindVariable(Scope, Node.Name, Base);
+        if Result = nil then
+          Result := Runtime.Root.GetMember(Node.Name);
+        if Result = nil then
+          raise ESardError.CreateFmt('Undefined identifier: %s', [Node.Name]);
+        Result.AddRef;
+      end;
+    nkMemberAccess:
+      begin
+        Base := EvalActualValue(Runtime, Node.Left, Scope);
+        try
+          MemberName := Node.Right.Name;
+          Found := False;
+          Curr := Base;
+          while Curr <> nil do
+          begin
+            if Curr.TryGetLocalMember(MemberName, Member) then
+            begin
+              Found := True;
+              Break;
+            end;
+            Curr := Curr.Parent;
+          end;
+          if not Found then
+            raise ESardError.CreateFmt('Member not found: %s', [MemberName]);
+          Result := Member;
+          Result.AddRef;
+        finally
+          Base.Release;
+        end;
+      end;
+    nkIndexAccess:
+      begin
+        Base := EvalActualValue(Runtime, Node.Left, Scope);
+        try
+          if Base.Kind <> vkArray then
+            raise ESardError.Create('Cannot index non-array');
+          IndexObj := Runtime.EvalExpression(Node.Right, Scope);
+          try
+            Index := IndexObj.IntValue;
+            Result := GetArrayElement(Base, Index);
+            Result.AddRef;
+          finally
+            IndexObj.Release;
+          end;
+        finally
+          Base.Release;
+        end;
+      end;
+  else
+    Result := Runtime.EvalExpression(Node, Scope);
+  end;
+end;
+
+function EvalIndexAccess(Runtime: TSardRuntime; Node: TASTNode;
+  Scope: TSardValue; ForAssign: Boolean): TSardValue;
+var
+  Base, IndexObj: TSardValue;
+  Index: Integer;
+  Arr: TSardValue;
+  SavedNoAutoCall: Boolean;
+begin
+  { The base of an index access is used as a container, not invoked. }
+  SavedNoAutoCall := Runtime.NoAutoCall;
+  Runtime.NoAutoCall := True;
+  try
+    Base := Runtime.EvalExpression(Node.Left, Scope);
+  finally
+    Runtime.NoAutoCall := SavedNoAutoCall;
+  end;
+  try
+    if Base.Kind <> vkArray then
+      raise ESardError.Create('Cannot index non-array');
+    Arr := Base;
+    IndexObj := Runtime.EvalExpression(Node.Right, Scope);
+    try
+      Index := IndexObj.IntValue;
+      if ForAssign then
+      begin
+        Result := Arr;
+        Result.AddRef;
+      end
+      else
+      begin
+        Result := GetArrayElement(Arr, Index);
+        Result.AddRef;
+      end;
+    finally
+      IndexObj.Release;
+    end;
+  finally
+    if not ForAssign then
+      Base.Release;
+  end;
+end;
+
+function EvalLValue(Runtime: TSardRuntime; Node: TASTNode; Scope: TSardValue;
+  out Owner: TSardValue; out Name: string; out Index: Integer;
+  out IsIndexed: Boolean; out OwnerOwned: Boolean;
+  out Existing: TSardValue): Boolean;
+var
+  IndexObj: TSardValue;
+
+  function EvalActual(ANode: TASTNode): TSardValue;
+  var
+    LBase, LMember, LCurr: TSardValue;
+    LMemberName: string;
+    LFound: Boolean;
+  begin
+    LMember := Default(TSardValue);
+    case ANode.Kind of
+      nkIdentifier:
+        begin
+          Result := Runtime.FindVariable(Scope, ANode.Name, LBase);
+          if Result = nil then
+            Result := Runtime.Root.GetMember(ANode.Name);
+          if Result = nil then
+            raise ESardError.CreateFmt('Undefined identifier: %s', [ANode.Name]);
+          Result.AddRef;
+        end;
+      nkMemberAccess:
+        begin
+          LBase := EvalActual(ANode.Left);
+          try
+            LMemberName := ANode.Right.Name;
+            LFound := False;
+            LCurr := LBase;
+            while LCurr <> nil do
+            begin
+              if LCurr.TryGetLocalMember(LMemberName, LMember) then
+              begin
+                LFound := True;
+                Break;
+              end;
+              LCurr := LCurr.Parent;
+            end;
+            if not LFound then
+              raise ESardError.CreateFmt('Member not found: %s', [LMemberName]);
+            Result := LMember;
+            Result.AddRef;
+            Result.SetParent(LBase);
+          finally
+            LBase.Release;
+          end;
+        end;
+      nkIndexAccess:
+        begin
+          LBase := EvalActual(ANode.Left);
+          try
+            if LBase.Kind <> vkArray then
+              raise ESardError.Create('Cannot index non-array');
+            IndexObj := Runtime.EvalExpression(ANode.Right, Scope);
+            try
+              Result := GetArrayElement(LBase, IndexObj.IntValue);
+              Result.AddRef;
+            finally
+              IndexObj.Release;
+            end;
+          finally
+            LBase.Release;
+          end;
+        end;
+    else
+      Result := Runtime.EvalExpression(ANode, Scope);
+    end;
+  end;
+
+begin
+  Result := False;
+  Owner := nil;
+  Name := '';
+  Index := 0;
+  IsIndexed := False;
+  OwnerOwned := False;
+  Existing := nil;
+
+  if Node.Kind = nkIdentifier then
+  begin
+    Name := Node.Name;
+    Existing := Runtime.FindVariable(Scope, Name, Owner);
+    Result := True;
+  end
+  else if Node.Kind = nkMemberAccess then
+  begin
+    Owner := EvalActual(Node.Left);
+    OwnerOwned := True;
+    Name := Node.Right.Name;
+    Existing := Owner.GetMember(Name);
+    Result := True;
+  end
+  else if Node.Kind = nkIndexAccess then
+  begin
+    Owner := EvalActual(Node.Left);
+    OwnerOwned := True;
+    IndexObj := Runtime.EvalExpression(Node.Right, Scope);
+    try
+      Index := IndexObj.IntValue;
+      IsIndexed := True;
+      Result := True;
+    finally
+      IndexObj.Release;
+    end;
+  end;
+end;
+
+function GetArrayElement(Arr: TSardValue; Index: Integer): TSardValue;
+begin
+  if Arr.Kind <> vkArray then
+    raise ESardError.Create('Not an array');
+  if (Index < 0) or (Index >= Arr.ArrayItems.Count) then
+    raise ESardError.CreateFmt('Array index out of bounds: %d', [Index]);
+  Result := TSardValue(Arr.ArrayItems[Index]);
+end;
+
+procedure SetArrayElement(Arr: TSardValue; Index: Integer; Value: TSardValue);
+var
+  Old: TSardValue;
+  NewVal: TSardValue;
+begin
+  if Arr.Kind <> vkArray then
+    raise ESardError.Create('Not an array');
+  if (Index < 0) or (Index >= Arr.ArrayItems.Count) then
+    raise ESardError.CreateFmt('Array index out of bounds: %d', [Index]);
+  Old := TSardValue(Arr.ArrayItems[Index]);
+  if Old <> nil then
+    Old.Release;
+  if IsImmutableKind(Value.Kind) then
+  begin
+    Value.AddRef;
+    Arr.ArrayItems[Index] := Value;
+  end
+  else
+  begin
+    NewVal := Value.Clone(True);
+    NewVal.AddRef; { array owns it }
+    Arr.ArrayItems[Index] := NewVal;
+  end;
+end;
+
+end.

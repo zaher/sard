@@ -1,0 +1,26 @@
+add 15
+sub 5
+mul 50
+div 2
+mod 2
+pow 8
+precedence 7
+parens 9
+left-assoc 5
+unary -5
+not true
+and false
+or true
+compare true
+equal true
+not-equal true
+chain true
+concat Hello Sard
+percent 0.5
+percent-of 150
+standard-percent 100.5
+markup 150
+discount 80
+cast-int 43
+cast-string 42!
+type-check true

@@ -1,0 +1,11 @@
+initial 1
+assigned 7
+prefix-member 8
+after-prefix 8
+postfix-member 8
+after-postfix 9
+cell-assign 11 22 0
+prefix-index 1
+after-prefix-index 1
+postfix-index 1
+after-postfix-index 2

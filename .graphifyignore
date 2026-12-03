@@ -1,0 +1,5 @@
+# Generated ANTLR parser and runtime stubs are reference artifacts, not Sard code.
+antlr4/.antlr/
+
+# Backup copies duplicate the real implementation and create false graph hubs.
+pas/backup/

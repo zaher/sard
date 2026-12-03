@@ -7,14 +7,11 @@
 interface
 
 uses
-  SysUtils, Classes, Math, DateUtils, 
-  {$ifndef fpc}
-  Windows,
-  {$endif}
-  SardTypes;
+  SysUtils, Classes, Math,
+  SardTypes, SardOperators, SardRuntimeAPI, SardBuiltins, SardLValues;
 
 type
-  TInterpreter = class(TObject)
+  TInterpreter = class(TSardRuntime)
   private
     FRoot: TSardValue;
     FBreakDepth: Integer;
@@ -23,7 +20,6 @@ type
     FExitValue: TSardValue;
     FHasExit: Boolean;
     FNoAutoCall: Boolean;
-    function FindVariable(Scope: TSardValue; const Name: string; out Owner: TSardValue): TSardValue; inline;
     function EvalNode(Node: TASTNode; Scope: TSardValue): TSardValue;
     function EvalLiteral(Node: TASTNode): TSardValue;
     function EvalIdentifier(Node: TASTNode; Scope: TSardValue): TSardValue;
@@ -36,7 +32,6 @@ type
     function EvalActualValue(Node: TASTNode; Scope: TSardValue): TSardValue;
     function EvalIndexAccess(Node: TASTNode; Scope: TSardValue; ForAssign: Boolean): TSardValue;
     function CallUserCallable(Callable: TSardValue; Scope: TSardValue; CallBase: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
-    function EvalCall(Node: TASTNode; Scope: TSardValue): TSardValue;
     function EvalAssign(Node: TASTNode; Scope: TSardValue): TSardValue;
     function EvalDeclare(Node: TASTNode; Scope: TSardValue): TSardValue;
     function EvalReturn(Node: TASTNode; Scope: TSardValue): TSardValue;
@@ -60,40 +55,36 @@ type
     procedure RegisterBuiltin(const Name: string; Handler: TBuiltinHandler); overload;
     procedure RegisterBuiltin(const Name: string; Handler: TBuiltinHandler; const RawArgIndexes: TIntegerArray); overload;
 
-    { Shared services exposed to libraries ----------------------------------- }
-    function NewValue: TSardValue;
-    function NewScope(Parent: TSardValue): TSardValue;
-    function EvalExpression(Node: TASTNode; Scope: TSardValue): TSardValue; inline;
-    function EvalStatements(Node: TASTNode; Scope: TSardValue): TSardValue;
-    function ExecuteBlock(Body: TASTNode; Scope: TSardValue): TSardValue;
-    function CoerceValue(Value: TSardValue; const TargetType: string): TSardValue;
-    function IsTruthy(Value: TSardValue): Boolean; inline;
+    { Shared services exposed to libraries and extracted modules ------------- }
+    function NewValue: TSardValue; override;
+    function NewScope(Parent: TSardValue): TSardValue; override;
+    function FindVariable(Scope: TSardValue; const Name: string; out Owner: TSardValue): TSardValue; override;
+    function EvalExpression(Node: TASTNode; Scope: TSardValue): TSardValue; override;
+    function EvalStatements(Node: TASTNode; Scope: TSardValue): TSardValue; override;
+    function EvalCall(Node: TASTNode; Scope: TSardValue): TSardValue; override;
+    function ExecuteBlock(Body: TASTNode; Scope: TSardValue): TSardValue; override;
+    function CoerceValue(Value: TSardValue; const TargetType: string): TSardValue; override;
+    function IsTruthy(Value: TSardValue): Boolean; override;
 
     { Execution state exposed to control-flow builtins ----------------------- }
-    property BreakDepth: Integer read FBreakDepth write FBreakDepth;
-    property ReturnValue: TSardValue read FReturnValue write FReturnValue;
-    property HasReturn: Boolean read FHasReturn write FHasReturn;
-    property ExitValue: TSardValue read FExitValue write FExitValue;
-    property HasExit: Boolean read FHasExit write FHasExit;
+    function GetRoot: TSardValue; override;
+    function GetNoAutoCall: Boolean; override;
+    procedure SetNoAutoCall(Value: Boolean); override;
+    function GetBreakDepth: Integer; override;
+    procedure SetBreakDepth(Value: Integer); override;
+    function GetReturnValue: TSardValue; override;
+    procedure SetReturnValue(Value: TSardValue); override;
+    function GetHasReturn: Boolean; override;
+    procedure SetHasReturn(Value: Boolean); override;
+    function GetExitValue: TSardValue; override;
+    procedure SetExitValue(Value: TSardValue); override;
+    function GetHasExit: Boolean; override;
+    procedure SetHasExit(Value: Boolean); override;
   end;
 
 function IsImmutableKind(K: TValueKind): Boolean; inline;
 
 implementation
-
-{ Forward declarations of core built-in handlers }
-function BuiltInPrint(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue; forward;
-function BuiltInIf(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue; forward;
-function BuiltInWhile(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue; forward;
-function BuiltInLoop(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue; forward;
-function BuiltInFor(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue; forward;
-function BuiltInBreak(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue; forward;
-function BuiltInExit(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue; forward;
-function BuiltInLen(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue; forward;
-function BuiltInNow(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue; forward;
-function BuiltInTimestamp(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue; forward;
-function BuiltInSleep(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue; forward;
-function BuiltInClock(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue; forward;
 
 { TInterpreter }
 
@@ -149,6 +140,71 @@ begin
   Result.Kind := vkObject;
   Result.IsScope := True;
   Result.SetParent(Parent);
+end;
+
+function TInterpreter.GetBreakDepth: Integer;
+begin
+  Result := FBreakDepth;
+end;
+
+procedure TInterpreter.SetBreakDepth(Value: Integer);
+begin
+  FBreakDepth := Value;
+end;
+
+function TInterpreter.GetReturnValue: TSardValue;
+begin
+  Result := FReturnValue;
+end;
+
+procedure TInterpreter.SetReturnValue(Value: TSardValue);
+begin
+  FReturnValue := Value;
+end;
+
+function TInterpreter.GetHasReturn: Boolean;
+begin
+  Result := FHasReturn;
+end;
+
+procedure TInterpreter.SetHasReturn(Value: Boolean);
+begin
+  FHasReturn := Value;
+end;
+
+function TInterpreter.GetExitValue: TSardValue;
+begin
+  Result := FExitValue;
+end;
+
+procedure TInterpreter.SetExitValue(Value: TSardValue);
+begin
+  FExitValue := Value;
+end;
+
+function TInterpreter.GetHasExit: Boolean;
+begin
+  Result := FHasExit;
+end;
+
+procedure TInterpreter.SetHasExit(Value: Boolean);
+begin
+  FHasExit := Value;
+end;
+
+function TInterpreter.GetRoot: TSardValue;
+begin
+  Result := FRoot;
+end;
+
+function TInterpreter.GetNoAutoCall: Boolean;
+begin
+  Result := FNoAutoCall;
+end;
+
+procedure TInterpreter.SetNoAutoCall(Value: Boolean);
+begin
+  FNoAutoCall := Value;
 end;
 
 function TInterpreter.FindVariable(Scope: TSardValue; const Name: string; out Owner: TSardValue): TSardValue;
@@ -611,178 +667,17 @@ begin
 end;
 
 function TInterpreter.EvalMemberAccess(Node: TASTNode; Scope: TSardValue; ForCall: Boolean): TSardValue;
-var
-  Base, Member: TSardValue;
-  MemberName: string;
-  Found: Boolean;
-  Curr: TSardValue;
-  CallNode: TASTNode;
-  SavedNoAutoCall: Boolean;
 begin
-  Member := Default(TSardValue);
-  { The base of a member access is used as an object, not invoked, even if it
-    happens to be a parameterless callable. }
-  SavedNoAutoCall := FNoAutoCall;
-  FNoAutoCall := True;
-  try
-    if ForCall then
-      Base := EvalActualValue(Node.Left, Scope)
-    else
-      Base := EvalExpression(Node.Left, Scope);
-  finally
-    FNoAutoCall := SavedNoAutoCall;
-  end;
-  try
-    MemberName := Node.Right.Name;
-    Found := False;
-    Curr := Base;
-    while Curr <> nil do
-    begin
-      if Curr.TryGetLocalMember(MemberName, Member) then
-      begin
-        Found := True;
-        Break;
-      end;
-      Curr := Curr.Parent;
-    end;
-    if not Found then
-      raise ESardError.CreateFmt('Member not found: %s', [MemberName]);
-    if ForCall then
-    begin
-      { Return actual member for a direct call. Caller (EvalCall) supplies the receiver. }
-      Result := Member;
-      Result.AddRef;
-    end
-    else
-    begin
-      Result := Member.Clone(False);
-      Result.SetParent(Base);
-      { Parameterless methods can be invoked without parentheses. }
-      if (not FNoAutoCall) and Result.Callable and (Result.Params.Count = 0) then
-      begin
-        Result.Release;
-        CallNode := TASTNode.Create(nkCall, '', Node.TokenLine, Node.TokenCol);
-        try
-          CallNode.Left := Node;
-          Result := EvalCall(CallNode, Scope);
-        finally
-          CallNode.Left := nil;
-          CallNode.Free;
-        end;
-      end;
-    end;
-  finally
-    Base.Release;
-  end;
+  Result := SardLValues.EvalMemberAccess(Self, Node, Scope, ForCall);
 end;
-
 function TInterpreter.EvalActualValue(Node: TASTNode; Scope: TSardValue): TSardValue;
-var
-  Base, Member, Curr: TSardValue;
-  MemberName: string;
-  Found: Boolean;
-  IndexObj: TSardValue;
-  Index: Integer;
 begin
-  Member := Default(TSardValue);
-  case Node.Kind of
-    nkIdentifier:
-      begin
-        Result := FindVariable(Scope, Node.Name, Base);
-        if Result = nil then
-          Result := FRoot.GetMember(Node.Name);
-        if Result = nil then
-          raise ESardError.CreateFmt('Undefined identifier: %s', [Node.Name]);
-        Result.AddRef;
-      end;
-    nkMemberAccess:
-      begin
-        Base := EvalActualValue(Node.Left, Scope);
-        try
-          MemberName := Node.Right.Name;
-          Found := False;
-          Curr := Base;
-          while Curr <> nil do
-          begin
-            if Curr.TryGetLocalMember(MemberName, Member) then
-            begin
-              Found := True;
-              Break;
-            end;
-            Curr := Curr.Parent;
-          end;
-          if not Found then
-            raise ESardError.CreateFmt('Member not found: %s', [MemberName]);
-          Result := Member;
-          Result.AddRef;
-        finally
-          Base.Release;
-        end;
-      end;
-    nkIndexAccess:
-      begin
-        Base := EvalActualValue(Node.Left, Scope);
-        try
-          if Base.Kind <> vkArray then
-            raise ESardError.Create('Cannot index non-array');
-          IndexObj := EvalExpression(Node.Right, Scope);
-          try
-            Index := IndexObj.IntValue;
-            Result := GetArrayElement(Base, Index);
-            Result.AddRef;
-          finally
-            IndexObj.Release;
-          end;
-        finally
-          Base.Release;
-        end;
-      end;
-  else
-    Result := EvalExpression(Node, Scope);
-  end;
+  Result := SardLValues.EvalActualValue(Self, Node, Scope);
 end;
-
 function TInterpreter.EvalIndexAccess(Node: TASTNode; Scope: TSardValue; ForAssign: Boolean): TSardValue;
-var
-  Base, IndexObj: TSardValue;
-  Index: Integer;
-  Arr: TSardValue;
-  SavedNoAutoCall: Boolean;
 begin
-  { The base of an index access is used as a container, not invoked. }
-  SavedNoAutoCall := FNoAutoCall;
-  FNoAutoCall := True;
-  try
-    Base := EvalExpression(Node.Left, Scope);
-  finally
-    FNoAutoCall := SavedNoAutoCall;
-  end;
-  try
-    if Base.Kind <> vkArray then
-      raise ESardError.Create('Cannot index non-array');
-    Arr := Base;
-    IndexObj := EvalExpression(Node.Right, Scope);
-    try
-      Index := IndexObj.IntValue;
-      if ForAssign then
-      begin
-        Result := Arr;
-        Result.AddRef;
-      end
-      else
-      begin
-        Result := GetArrayElement(Arr, Index);
-        Result.AddRef;
-      end;
-    finally
-      IndexObj.Release;
-    end;
-  finally
-    if not ForAssign then
-      Base.Release;
-  end;
+  Result := SardLValues.EvalIndexAccess(Self, Node, Scope, ForAssign);
 end;
-
 function TInterpreter.EvalCall(Node: TASTNode; Scope: TSardValue): TSardValue;
 var
   Callee: TSardValue;
@@ -1344,494 +1239,51 @@ begin
 end;
 
 function TInterpreter.EvalLValue(Node: TASTNode; Scope: TSardValue; out Owner: TSardValue; out Name: string; out Index: Integer; out IsIndexed: Boolean; out OwnerOwned: Boolean; out Existing: TSardValue): Boolean;
-var
-  IndexObj: TSardValue;
-
-  function EvalActual(ANode: TASTNode): TSardValue;
-  var
-    LBase, LMember, LCurr: TSardValue;
-    LMemberName: string;
-    LFound: Boolean;
-  begin
-    LMember := Default(TSardValue);
-    case ANode.Kind of
-      nkIdentifier:
-        begin
-          Result := FindVariable(Scope, ANode.Name, LBase);
-          if Result = nil then
-            Result := FRoot.GetMember(ANode.Name);
-          if Result = nil then
-            raise ESardError.CreateFmt('Undefined identifier: %s', [ANode.Name]);
-          Result.AddRef;
-        end;
-      nkMemberAccess:
-        begin
-          LBase := EvalActual(ANode.Left);
-          try
-            LMemberName := ANode.Right.Name;
-            LFound := False;
-            LCurr := LBase;
-            while LCurr <> nil do
-            begin
-              if LCurr.TryGetLocalMember(LMemberName, LMember) then
-              begin
-                LFound := True;
-                Break;
-              end;
-              LCurr := LCurr.Parent;
-            end;
-            if not LFound then
-              raise ESardError.CreateFmt('Member not found: %s', [LMemberName]);
-            Result := LMember;
-            Result.AddRef;
-            Result.SetParent(LBase);
-          finally
-            LBase.Release;
-          end;
-        end;
-      nkIndexAccess:
-        begin
-          LBase := EvalActual(ANode.Left);
-          try
-            if LBase.Kind <> vkArray then
-              raise ESardError.Create('Cannot index non-array');
-            IndexObj := EvalExpression(ANode.Right, Scope);
-            try
-              Result := GetArrayElement(LBase, IndexObj.IntValue);
-              Result.AddRef;
-            finally
-              IndexObj.Release;
-            end;
-          finally
-            LBase.Release;
-          end;
-        end;
-    else
-      Result := EvalExpression(ANode, Scope);
-    end;
-  end;
-
 begin
-  Result := False;
-  Owner := nil;
-  Name := '';
-  Index := 0;
-  IsIndexed := False;
-  OwnerOwned := False;
-  Existing := nil;
-
-  if Node.Kind = nkIdentifier then
-  begin
-    Name := Node.Name;
-    Existing := FindVariable(Scope, Name, Owner);
-    Result := True;
-  end
-  else if Node.Kind = nkMemberAccess then
-  begin
-    Owner := EvalActual(Node.Left);
-    OwnerOwned := True;
-    Name := Node.Right.Name;
-    Existing := Owner.GetMember(Name);
-    Result := True;
-  end
-  else if Node.Kind = nkIndexAccess then
-  begin
-    Owner := EvalActual(Node.Left);
-    OwnerOwned := True;
-    IndexObj := EvalExpression(Node.Right, Scope);
-    try
-      Index := IndexObj.IntValue;
-      IsIndexed := True;
-      Result := True;
-    finally
-      IndexObj.Release;
-    end;
-  end;
+  Result := SardLValues.EvalLValue(Self, Node, Scope, Owner, Name, Index, IsIndexed, OwnerOwned, Existing);
 end;
-
 function TInterpreter.ApplyOperator(const Op: string; Left, Right: TSardValue): TSardValue;
-var
-  D1, D2: Double;
-  I1, I2: Int64;
-  CV1, CV2: Int64;
-  IsCurr: Boolean;
-  I: Integer;
-  V: TSardValue;
 begin
-  IsCurr := (Left.Kind = vkCurrency) or (Right.Kind = vkCurrency);
-  if IsCurr then
-  begin
-    Result := NewValue;
-    if Left.Kind = vkCurrency then CV1 := Left.CurrencyValue else CV1 := Left.IntValue * 1000000;
-    if Right.Kind = vkCurrency then CV2 := Right.CurrencyValue else CV2 := Right.IntValue * 1000000;
-    Result.Kind := vkCurrency;
-    if Op = '+' then Result.CurrencyValue := CV1 + CV2
-    else if Op = '-' then Result.CurrencyValue := CV1 - CV2
-    else if Op = '*' then Result.CurrencyValue := (CV1 * CV2) div 1000000
-    else if Op = '/' then
-        begin
-          if CV2 = 0 then raise ESardError.Create('Division by zero');
-          Result.CurrencyValue := (CV1 * 1000000) div CV2;
-    end
-    else if Op = 'mod' then Result.CurrencyValue := CV1 mod CV2
-    else if Op = '^' then Result.CurrencyValue := Round(Power(CV1 / 1000000, CV2 / 1000000) * 1000000)
-    else raise ESardError.CreateFmt('Unsupported operator %s for currency', [Op]);
-    Exit;
-  end;
-
-  if (Left.Kind = vkString) or (Right.Kind = vkString) then
-  begin
-    if Op = '+' then
-    begin
-      Result := NewValue;
-      Result.Kind := vkString;
-      Result.StrValue := Left.AsString + Right.AsString;
-      Exit;
-    end
-    else
-      raise ESardError.CreateFmt('Unsupported operator %s for strings', [Op]);
-  end;
-
-  { Array + array appends }
-  if (Left.Kind = vkArray) and (Right.Kind = vkArray) and (Op = '+') then
-  begin
-    Result := NewValue;
-    Result.Kind := vkArray;
-    for I := 0 to Left.ArrayItems.Count - 1 do
-    begin
-      V := TSardValue(Left.ArrayItems[I]);
-      if V <> nil then
-        Result.ArrayItems.Add(V.Clone(True));
-    end;
-    for I := 0 to Right.ArrayItems.Count - 1 do
-    begin
-      V := TSardValue(Right.ArrayItems[I]);
-      if V <> nil then
-        Result.ArrayItems.Add(V.Clone(True));
-    end;
-    Exit;
-  end;
-
-  if (Left.Kind = vkNumber) or (Right.Kind = vkNumber) then
-  begin
-    Result := NewValue;
-    if Left.Kind = vkNumber then D1 := Left.FloatValue else D1 := Left.IntValue;
-    if Right.Kind = vkNumber then D2 := Right.FloatValue else D2 := Right.IntValue;
-    Result.Kind := vkNumber;
-    if Op = '+' then Result.FloatValue := D1 + D2
-    else if Op = '-' then Result.FloatValue := D1 - D2
-    else if Op = '*' then Result.FloatValue := D1 * D2
-    else if Op = '/' then
-        begin
-          if D2 = 0 then raise ESardError.Create('Division by zero');
-          Result.FloatValue := D1 / D2;
-    end
-    else if Op = '^' then Result.FloatValue := Power(D1, D2)
-    else if Op = 'mod' then Result.FloatValue := Round(D1) mod Round(D2)
-    else raise ESardError.CreateFmt('Unsupported operator %s for numbers', [Op]);
-    Exit;
-  end;
-
-  { Integer arithmetic: route through the small-int cache so common results
-    (counters, n-1, n-2, small sums) return shared singletons with no alloc. }
-  I1 := Left.IntValue;
-  I2 := Right.IntValue;
-  if Op = '+' then Result := IntegerValue(I1 + I2)
-  else if Op = '-' then Result := IntegerValue(I1 - I2)
-  else if Op = '*' then Result := IntegerValue(I1 * I2)
-  else if Op = '/' then
-  begin
-    if I2 = 0 then raise ESardError.Create('Division by zero');
-    Result := NewValue;
-    Result.Kind := vkNumber;
-    Result.FloatValue := I1 / I2;
-  end
-  else if Op = '^' then
-  begin
-    Result := NewValue;
-    Result.Kind := vkNumber;
-    Result.FloatValue := Power(I1, I2);
-  end
-  else if Op = 'mod' then Result := IntegerValue(I1 mod I2)
-  else
-    raise ESardError.CreateFmt('Unsupported operator %s', [Op]);
+  Result := SardOperators.ApplyOperator(Op, Left, Right);
 end;
 
 function TInterpreter.ApplyUnary(const Op: string; Operand: TSardValue): TSardValue;
 begin
-  if Op = '-' then
-  begin
-    if Operand.Kind = vkNumber then
-    begin
-      Result := NewValue;
-      Result.Kind := vkNumber;
-      Result.FloatValue := -Operand.FloatValue;
-    end
-    else
-      Result := IntegerValue(-Operand.IntValue);
-    Exit;
-  end;
-  if Op = '+' then
-  begin
-    Result := NewValue;
-    Result.Kind := Operand.Kind;
-    Result.IntValue := Operand.IntValue;
-    Result.FloatValue := Operand.FloatValue;
-    Result.StrValue := Operand.StrValue;
-    Result.BoolValue := Operand.BoolValue;
-    Result.ColorValue := Operand.ColorValue;
-    Result.CurrencyValue := Operand.CurrencyValue;
-    Exit;
-  end;
-  if (Op = '!') or (Op = 'not') then
-    Exit(BooleanValue(not IsTruthy(Operand)));
-  raise ESardError.CreateFmt('Unknown unary operator: %s', [Op]);
+  Result := SardOperators.ApplyUnary(Op, Operand);
 end;
 
 function TInterpreter.CoerceValue(Value: TSardValue; const TargetType: string): TSardValue;
-var
-  I: Int64;
-  Code: Integer;
-  D: Double;
-  S: string;
 begin
-  Result := NewValue;
-  S := LowerCase(TargetType);
-  if S = 'integer' then
-  begin
-    Result.Kind := vkInteger;
-    if Value.Kind = vkInteger then Result.IntValue := Value.IntValue
-    else if Value.Kind = vkNumber then Result.IntValue := Trunc(Value.FloatValue)
-    else if Value.Kind = vkString then
-    begin
-      Val(Value.StrValue, I, Code);
-      if Code <> 0 then
-      begin
-        Result.Release;
-        raise ESardError.CreateFmt('Cannot convert string ''%s'' to integer', [Value.StrValue]);
-      end;
-      Result.IntValue := I;
-    end
-    else if Value.Kind = vkBoolean then Result.IntValue := Ord(Value.BoolValue)
-    else
-    begin
-      Result.Release;
-      raise ESardError.CreateFmt('Cannot convert %s to integer', [Value.KindName]);
-    end;
-  end
-  else if S = 'number' then
-  begin
-    Result.Kind := vkNumber;
-    if Value.Kind = vkNumber then Result.FloatValue := Value.FloatValue
-    else if Value.Kind = vkInteger then Result.FloatValue := Value.IntValue
-    else if Value.Kind = vkString then
-    begin
-      Val(Value.StrValue, D, Code);
-      if Code <> 0 then
-      begin
-        Result.Release;
-        raise ESardError.CreateFmt('Cannot convert string ''%s'' to number', [Value.StrValue]);
-      end;
-      Result.FloatValue := D;
-    end
-    else
-    begin
-      Result.Release;
-      raise ESardError.CreateFmt('Cannot convert %s to number', [Value.KindName]);
-    end;
-  end
-  else if S = 'string' then
-  begin
-    Result.Kind := vkString;
-    Result.StrValue := Value.AsString;
-  end
-  else if S = 'boolean' then
-  begin
-    Result.Kind := vkBoolean;
-    Result.BoolValue := IsTruthy(Value);
-  end
-  else if S = 'currency' then
-  begin
-    Result.Kind := vkCurrency;
-    if Value.Kind = vkCurrency then Result.CurrencyValue := Value.CurrencyValue
-    else if Value.Kind = vkInteger then Result.CurrencyValue := Value.IntValue * 1000000
-    else if Value.Kind = vkNumber then Result.CurrencyValue := Round(Value.FloatValue * 1000000)
-    else
-    begin
-      Result.Release;
-      raise ESardError.CreateFmt('Cannot convert %s to currency', [Value.KindName]);
-    end;
-  end
-  else if S = 'date' then
-  begin
-    Result.Kind := vkDate;
-    if Value.Kind = vkDate then Result.FloatValue := Value.FloatValue
-    else
-    begin
-      Result.Release;
-      raise ESardError.CreateFmt('Cannot convert %s to date', [Value.KindName]);
-    end;
-  end
-  else if S = 'color' then
-  begin
-    Result.Kind := vkColor;
-    if Value.Kind = vkColor then Result.ColorValue := Value.ColorValue
-    else if Value.Kind = vkInteger then Result.ColorValue := Value.IntValue
-    else
-    begin
-      Result.Release;
-      raise ESardError.CreateFmt('Cannot convert %s to color', [Value.KindName]);
-    end;
-  end
-  else if S = 'array' then
-  begin
-    if Value.Kind <> vkArray then
-    begin
-      Result.Release;
-      raise ESardError.CreateFmt('Cannot convert %s to array', [Value.KindName]);
-    end;
-    Result.Kind := vkArray;
-    Result := Value.Clone(True);
-  end
-  else if S = 'object' then
-  begin
-    if Value.Kind <> vkObject then
-    begin
-      Result.Release;
-      raise ESardError.CreateFmt('Cannot convert %s to object', [Value.KindName]);
-    end;
-    Result.Kind := vkObject;
-    Result := Value.Clone(False);
-  end
-  else
-  begin
-    Result.Release;
-    raise ESardError.CreateFmt('Unknown type: %s', [TargetType]);
-  end;
+  Result := SardOperators.CoerceValue(Value, TargetType);
 end;
 
 function TInterpreter.IsTruthy(Value: TSardValue): Boolean;
 begin
-  case Value.Kind of
-    vkNull: Result := False;
-    vkInteger: Result := Value.IntValue <> 0;
-    vkNumber: Result := Value.FloatValue <> 0;
-    vkString: Result := Value.StrValue <> '';
-    vkBoolean: Result := Value.BoolValue;
-    vkColor: Result := Value.ColorValue <> 0;
-    vkCurrency: Result := Value.CurrencyValue <> 0;
-    vkArray: Result := Value.ArrayItems.Count > 0;
-    vkObject: Result := True;
-  else
-    Result := False;
-  end;
+  Result := SardOperators.IsTruthy(Value);
 end;
 
 function TInterpreter.ObjectsEqual(A, B: TSardValue): Boolean;
-var
-  I: Integer;
-  VA, VB: TSardValue;
 begin
-  if A.Kind <> B.Kind then
-  begin
-    Result := False;
-    Exit;
-  end;
-  case A.Kind of
-    vkNull: Result := True;
-    vkInteger: Result := A.IntValue = B.IntValue;
-    vkNumber: Result := Abs(A.FloatValue - B.FloatValue) < 1e-9;
-    vkString: Result := A.StrValue = B.StrValue;
-    vkBoolean: Result := A.BoolValue = B.BoolValue;
-    vkColor: Result := A.ColorValue = B.ColorValue;
-    vkCurrency: Result := A.CurrencyValue = B.CurrencyValue;
-    vkArray:
-      begin
-        if A.ArrayItems.Count <> B.ArrayItems.Count then
-        begin
-          Result := False;
-          Exit;
-        end;
-        for I := 0 to A.ArrayItems.Count - 1 do
-        begin
-          VA := TSardValue(A.ArrayItems[I]);
-          VB := TSardValue(B.ArrayItems[I]);
-          if not ObjectsEqual(VA, VB) then
-          begin
-            Result := False;
-            Exit;
-          end;
-        end;
-        Result := True;
-      end;
-    vkObject: Result := A = B;
-  else
-    Result := False;
-  end;
+  Result := SardOperators.ObjectsEqual(A, B);
 end;
 
 function TInterpreter.CompareValues(A, B: TSardValue): Integer;
-var
-  DA, DB: Double;
-  SA, SB: string;
 begin
-  if A.Kind = vkString then
-  begin
-    SA := A.StrValue;
-    SB := B.AsString;
-    if SA < SB then Result := -1
-    else if SA > SB then Result := 1
-    else Result := 0;
-    Exit;
-  end;
-  if A.Kind = vkNumber then DA := A.FloatValue else DA := A.IntValue;
-  if B.Kind = vkNumber then DB := B.FloatValue else DB := B.IntValue;
-  if DA < DB then Result := -1
-  else if DA > DB then Result := 1
-  else Result := 0;
+  Result := SardOperators.CompareValues(A, B);
+end;
+function IsImmutableKind(K: TValueKind): Boolean; inline;
+begin
+  Result := SardOperators.IsImmutableKind(K);
 end;
 
 function TInterpreter.GetArrayElement(Arr: TSardValue; Index: Integer): TSardValue;
 begin
-  if Arr.Kind <> vkArray then
-    raise ESardError.Create('Not an array');
-  if (Index < 0) or (Index >= Arr.ArrayItems.Count) then
-    raise ESardError.CreateFmt('Array index out of bounds: %d', [Index]);
-  Result := TSardValue(Arr.ArrayItems[Index]);
+  Result := SardLValues.GetArrayElement(Arr, Index);
 end;
-
-function IsImmutableKind(K: TValueKind): Boolean; inline;
-begin
-  Result := (K = vkNull) or (K = vkInteger) or (K = vkNumber) or
-            (K = vkString) or (K = vkBoolean) or (K = vkColor) or
-            (K = vkCurrency) or (K = vkDate) or (K = vkRawArg);
-end;
-
 procedure TInterpreter.SetArrayElement(Arr: TSardValue; Index: Integer; Value: TSardValue);
-var
-  Old: TSardValue;
-  NewVal: TSardValue;
 begin
-  if Arr.Kind <> vkArray then
-    raise ESardError.Create('Not an array');
-  if (Index < 0) or (Index >= Arr.ArrayItems.Count) then
-    raise ESardError.CreateFmt('Array index out of bounds: %d', [Index]);
-  Old := TSardValue(Arr.ArrayItems[Index]);
-  if Old <> nil then
-    Old.Release;
-  if IsImmutableKind(Value.Kind) then
-  begin
-    Value.AddRef;
-    Arr.ArrayItems[Index] := Value;
-  end
-  else
-  begin
-    NewVal := Value.Clone(True);
-    NewVal.AddRef; { array owns it }
-    Arr.ArrayItems[Index] := NewVal;
-  end;
+  SardLValues.SetArrayElement(Arr, Index, Value);
 end;
-
 function TInterpreter.CallUserCallable(Callable: TSardValue; Scope: TSardValue; CallBase: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
 var
   CallScope: TSardValue;
@@ -1960,603 +1412,6 @@ begin
   finally
     CallScope.Release;
   end;
-end;
-
-function BuiltInPrint(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
-var
-  I: Integer;
-  S: string;
-begin
-  S := '';
-  for I := 0 to High(Args) do
-  begin
-    if I > 0 then S := S + ' ';
-    S := S + Args[I].AsString;
-  end;
-  WriteLn(S);
-  Result := NullValue;
-end;
-
-function BuiltInIf(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
-var
-  CondValue: Boolean;
-  I: Integer;
-  BlockNode: TASTNode;
-  BodyBlock: TASTNode;
-  ElseIfCond: TSardValue;
-  InterpObj: TInterpreter;
-
-  function ExecuteBody(Body: TASTNode): TSardValue;
-  begin
-    Result := InterpObj.ExecuteBlock(Body, Scope);
-    if Result = nil then
-      Result := InterpObj.NewValue;
-  end;
-
-begin
-  InterpObj := TInterpreter(Interp);
-  CondValue := True;
-  if Length(Args) > 0 then
-    CondValue := InterpObj.IsTruthy(Args[0]);
-
-  BodyBlock := nil;
-  if Blocks <> nil then
-  begin
-    for I := 0 to Blocks.ChildCount - 1 do
-    begin
-      BlockNode := Blocks.Children[I];
-      if BlockNode.Name = '' then
-        BodyBlock := BlockNode;
-    end;
-  end;
-
-  Result := NullValue;
-
-  if CondValue then
-  begin
-    if BodyBlock <> nil then
-    begin
-      Result.Release;
-      Result := ExecuteBody(BodyBlock);
-    end;
-  end
-  else if Blocks <> nil then
-  begin
-    for I := 0 to Blocks.ChildCount - 1 do
-    begin
-      BlockNode := Blocks.Children[I];
-      if BlockNode.Name = '' then
-        Continue;
-      if LowerCase(BlockNode.Name) = 'else-if' then
-      begin
-        ElseIfCond := InterpObj.EvalExpression(BlockNode.Left, Scope);
-        try
-          if InterpObj.IsTruthy(ElseIfCond) then
-          begin
-            Result.Release;
-            Result := ExecuteBody(BlockNode);
-            Break;
-          end;
-        finally
-          ElseIfCond.Release;
-        end;
-      end
-      else if LowerCase(BlockNode.Name) = 'else' then
-      begin
-        Result.Release;
-        Result := ExecuteBody(BlockNode);
-        Break;
-      end;
-    end;
-  end;
-end;
-
-function BuiltInWhile(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
-var
-  CondValue: Boolean;
-  I: Integer;
-  BlockNode: TASTNode;
-  BodyBlock, ElseBlock: TASTNode;
-  Ret: TSardValue;
-  HasCondition: Boolean;
-  LoopDepth: Integer;
-  BodyResult: TSardValue;
-  InterpObj: TInterpreter;
-
-  function EvalCondition: Boolean;
-  var
-    CondVal: TSardValue;
-  begin
-    if HasCondition then
-    begin
-      if (Length(Args) > 0) and (Args[0] <> nil) and (Args[0].Kind = vkRawArg) then
-      begin
-        CondVal := InterpObj.EvalExpression(Args[0].RawNode, Scope);
-        try
-          Result := InterpObj.IsTruthy(CondVal);
-        finally
-          CondVal.Release;
-        end;
-      end
-      else if Length(Args) > 0 then
-        Result := InterpObj.IsTruthy(Args[0])
-      else
-        Result := True;
-    end
-    else
-      Result := True;
-  end;
-
-begin
-  InterpObj := TInterpreter(Interp);
-  HasCondition := Length(Args) > 0;
-  BodyBlock := nil;
-  ElseBlock := nil;
-  if Blocks <> nil then
-  begin
-    for I := 0 to Blocks.ChildCount - 1 do
-    begin
-      BlockNode := Blocks.Children[I];
-      if BlockNode.Name = '' then
-        BodyBlock := BlockNode
-      else if LowerCase(BlockNode.Name) = 'else' then
-        ElseBlock := BlockNode;
-    end;
-  end;
-
-  Result := InterpObj.NewValue;
-  Result.Kind := vkNull;
-
-  CondValue := EvalCondition;
-
-  if not CondValue then
-  begin
-    if ElseBlock <> nil then
-    begin
-      Result.Release;
-      Ret := InterpObj.ExecuteBlock(ElseBlock, Scope);
-      if Ret <> nil then Result := Ret else Result := InterpObj.NewValue;
-    end;
-    Exit;
-  end;
-
-  if BodyBlock = nil then Exit;
-
-  InterpObj.BreakDepth := InterpObj.BreakDepth + 1;
-  LoopDepth := InterpObj.BreakDepth;
-  try
-    while EvalCondition do
-    begin
-      BodyResult := InterpObj.ExecuteBlock(BodyBlock, Scope);
-      if BodyResult <> nil then
-      begin
-        Result.Release;
-        Result := BodyResult;
-      end;
-      if InterpObj.BreakDepth < LoopDepth then
-      begin
-        InterpObj.BreakDepth := LoopDepth;
-        Break;
-      end;
-      if InterpObj.HasReturn then Break;
-      if InterpObj.HasExit then Break;
-    end;
-  finally
-    if InterpObj.BreakDepth >= LoopDepth then
-      InterpObj.BreakDepth := InterpObj.BreakDepth - 1;
-  end;
-end;
-
-function BuiltInLoop(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
-var
-  Count: Int64;
-  CountKnown: Boolean;
-  I: Integer;
-  BlockNode: TASTNode;
-  BodyBlock: TASTNode;
-  NewScopeObj: TSardValue;
-  SavedReturn: TSardValue;
-  SavedHasReturn: Boolean;
-  LoopDepth: Integer;
-  BodyResult: TSardValue;
-  CountObj: TSardValue;
-  Coerced: TSardValue;
-  IndexValue: TSardValue;
-  VarName: string;
-  HaveVarName: Boolean;
-  Iteration: Int64;
-  InterpObj: TInterpreter;
-
-  function BodyFinished: Boolean;
-  begin
-    Result := False;
-    if InterpObj.BreakDepth < LoopDepth then
-    begin
-      InterpObj.BreakDepth := LoopDepth;
-      Result := True;
-      Exit;
-    end;
-    if InterpObj.HasReturn then Result := True;
-    if InterpObj.HasExit then Result := True;
-  end;
-
-  procedure ExecuteBody(IterationScope: TSardValue);
-  begin
-    SavedReturn := InterpObj.ReturnValue;
-    SavedHasReturn := InterpObj.HasReturn;
-    InterpObj.ReturnValue := nil;
-    InterpObj.HasReturn := False;
-    try
-      BodyResult := InterpObj.EvalStatements(BodyBlock, IterationScope);
-    finally
-      if InterpObj.ReturnValue <> nil then InterpObj.ReturnValue.Release;
-      InterpObj.ReturnValue := SavedReturn;
-      InterpObj.HasReturn := SavedHasReturn;
-    end;
-    if BodyResult <> nil then
-    begin
-      Result.Release;
-      Result := BodyResult;
-    end;
-  end;
-
-begin
-  InterpObj := TInterpreter(Interp);
-  BodyBlock := nil;
-  if Blocks <> nil then
-  begin
-    for I := 0 to Blocks.ChildCount - 1 do
-    begin
-      BlockNode := Blocks.Children[I];
-      if BlockNode.Name = '' then
-        BodyBlock := BlockNode;
-    end;
-  end;
-
-  // Determine count. When no argument is supplied (loop { ... } or loop() { ... })
-  //  the loop runs forever. A supplied count of 0 or negative still skips the body.
-  CountKnown := False;
-  Count := 0;
-  HaveVarName := False;
-  VarName := '';
-  if Length(Args) > 0 then
-  begin
-    CountObj := Args[0];
-    if (CountObj <> nil) and (CountObj.Kind <> vkNull) then
-    begin
-      if CountObj.Kind = vkInteger then
-        Count := CountObj.IntValue
-      else if CountObj.Kind = vkNumber then
-        Count := Trunc(CountObj.FloatValue)
-      else if CountObj.Kind = vkString then
-      begin
-        Coerced := InterpObj.CoerceValue(CountObj, 'integer');
-        try
-          Count := Coerced.IntValue;
-        finally
-          Coerced.Release;
-        end;
-      end
-      else
-        raise ESardError.CreateFmt('loop count must be an integer, got %s', [CountObj.KindName]);
-      CountKnown := True;
-    end;
-  end;
-
-  { Optional second argument: an identifier that names the loop index variable. }
-  if Length(Args) > 1 then
-  begin
-    if (Args[1] <> nil) and (Args[1].Kind = vkRawArg) and
-       (Args[1].RawNode <> nil) and (Args[1].RawNode.Kind = nkIdentifier) then
-    begin
-      VarName := LowerCase(Args[1].RawNode.Name);
-      HaveVarName := True;
-    end
-    else
-      raise ESardError.Create('loop second argument must be a variable name');
-  end;
-
-  Result := InterpObj.NewValue;
-  Result.Kind := vkNull;
-
-  if BodyBlock = nil then Exit;
-
-  { Pre-allocate index value to avoid per-iteration heap allocation }
-  IndexValue := nil;
-  if HaveVarName and CountKnown then
-  begin
-    IndexValue := InterpObj.NewValue;
-    IndexValue.Kind := vkInteger;
-  end;
-
-  InterpObj.BreakDepth := InterpObj.BreakDepth + 1;
-  LoopDepth := InterpObj.BreakDepth;
-  try
-    if not CountKnown then
-    begin
-      { Reuse a single iteration scope; clear members between iterations to
-        preserve fresh-scope semantics. Closures created in the body capture
-        this shared scope (a known tradeoff for speed). }
-      NewScopeObj := InterpObj.NewScope(Scope);
-      try
-        while True do
-        begin
-          ExecuteBody(NewScopeObj);
-          if BodyFinished then Break;
-          NewScopeObj.ClearMembers;
-        end;
-      finally
-        NewScopeObj.Release;
-      end;
-    end
-    else
-    begin
-      NewScopeObj := InterpObj.NewScope(Scope);
-      try
-        for Iteration := 0 to Count - 1 do
-        begin
-          if HaveVarName then
-          begin
-            IndexValue.IntValue := Iteration;
-            NewScopeObj.SetMember(VarName, IndexValue);
-          end;
-          ExecuteBody(NewScopeObj);
-          if BodyFinished then Break;
-          NewScopeObj.ClearMembers;
-        end;
-      finally
-        NewScopeObj.Release;
-      end;
-    end;
-  finally
-    if IndexValue <> nil then IndexValue.Release;
-    if InterpObj.BreakDepth >= LoopDepth then
-      InterpObj.BreakDepth := InterpObj.BreakDepth - 1;
-  end;
-end;
-
-function BuiltInFor(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
-var
-  I: Integer;
-  BlockNode: TASTNode;
-  BodyBlock: TASTNode;
-  NewScopeObj: TSardValue;
-  SavedReturn: TSardValue;
-  SavedHasReturn: Boolean;
-  LoopDepth: Integer;
-  BodyResult: TSardValue;
-  Container: TSardValue;
-  VarName: string;
-  ElemValue: TSardValue;
-  Ch: Char;
-  LenValue: Integer;
-  StrValue: string;
-  InterpObj: TInterpreter;
-
-  procedure ExecuteBody(IterationScope: TSardValue);
-  begin
-    SavedReturn := InterpObj.ReturnValue;
-    SavedHasReturn := InterpObj.HasReturn;
-    InterpObj.ReturnValue := nil;
-    InterpObj.HasReturn := False;
-    try
-      BodyResult := InterpObj.EvalStatements(BodyBlock, IterationScope);
-    finally
-      if InterpObj.ReturnValue <> nil then InterpObj.ReturnValue.Release;
-      InterpObj.ReturnValue := SavedReturn;
-      InterpObj.HasReturn := SavedHasReturn;
-    end;
-    if BodyResult <> nil then
-    begin
-      Result.Release;
-      Result := BodyResult;
-    end;
-  end;
-
-  function BodyFinished: Boolean;
-  begin
-    Result := False;
-    if InterpObj.BreakDepth < LoopDepth then
-    begin
-      InterpObj.BreakDepth := LoopDepth;
-      Result := True;
-      Exit;
-    end;
-    if InterpObj.HasReturn then Result := True;
-    if InterpObj.HasExit then Result := True;
-  end;
-
-begin
-  InterpObj := TInterpreter(Interp);
-  BodyBlock := nil;
-  if Blocks <> nil then
-  begin
-    for I := 0 to Blocks.ChildCount - 1 do
-    begin
-      BlockNode := Blocks.Children[I];
-      if BlockNode.Name = '' then
-        BodyBlock := BlockNode;
-    end;
-  end;
-
-  if Length(Args) < 2 then
-    raise ESardError.Create('for requires two arguments: collection and variable name');
-
-  Container := Args[0];
-  if Container = nil then
-    raise ESardError.Create('for collection is nil');
-
-  if (Args[1] = nil) or (Args[1].Kind <> vkRawArg) or (Args[1].RawNode = nil) or (Args[1].RawNode.Kind <> nkIdentifier) then
-    raise ESardError.Create('for second argument must be a variable name');
-
-  VarName := LowerCase(Args[1].RawNode.Name);
-
-  Result := InterpObj.NewValue;
-  Result.Kind := vkNull;
-
-  if BodyBlock = nil then Exit;
-
-  InterpObj.BreakDepth := InterpObj.BreakDepth + 1;
-  LoopDepth := InterpObj.BreakDepth;
-  try
-    if Container.Kind = vkArray then
-    begin
-      { Reuse a single iteration scope; clear members between iterations. }
-      NewScopeObj := InterpObj.NewScope(Scope);
-      try
-        for I := 0 to Container.ArrayItems.Count - 1 do
-        begin
-          ElemValue := TSardValue(Container.ArrayItems[I]);
-          if IsImmutableKind(ElemValue.Kind) then
-            ElemValue.AddRef
-          else
-            ElemValue := ElemValue.Clone(True);
-          try
-            NewScopeObj.ClearMembers;
-            NewScopeObj.SetMember(VarName, ElemValue);
-            ExecuteBody(NewScopeObj);
-            if BodyFinished then Break;
-          finally
-            ElemValue.Release;
-          end;
-        end;
-      finally
-        NewScopeObj.Release;
-      end;
-    end
-    else if Container.Kind = vkString then
-    begin
-      StrValue := Container.StrValue;
-      LenValue := Length(StrValue);
-      NewScopeObj := InterpObj.NewScope(Scope);
-      try
-        for I := 1 to LenValue do
-        begin
-          Ch := StrValue[I];
-          ElemValue := InterpObj.NewValue;
-          ElemValue.Kind := vkString;
-          ElemValue.StrValue := Ch;
-          try
-            NewScopeObj.ClearMembers;
-            NewScopeObj.SetMember(VarName, ElemValue);
-            ExecuteBody(NewScopeObj);
-            if BodyFinished then Break;
-          finally
-            ElemValue.Release;
-          end;
-        end;
-      finally
-        NewScopeObj.Release;
-      end;
-    end
-    else
-      raise ESardError.CreateFmt('for requires an array or string, got %s', [Container.KindName]);
-  finally
-    if InterpObj.BreakDepth >= LoopDepth then
-      InterpObj.BreakDepth := InterpObj.BreakDepth - 1;
-  end;
-end;
-
-function BuiltInBreak(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
-var
-  InterpObj: TInterpreter;
-begin
-  InterpObj := TInterpreter(Interp);
-  if InterpObj.BreakDepth > 0 then
-    InterpObj.BreakDepth := InterpObj.BreakDepth - 1
-  else
-    raise ESardError.Create('break outside loop');
-  Result := InterpObj.NewValue;
-  Result.Kind := vkNull;
-end;
-
-function BuiltInExit(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
-var
-  InterpObj: TInterpreter;
-begin
-  InterpObj := TInterpreter(Interp);
-  if InterpObj.ExitValue <> nil then InterpObj.ExitValue.Release;
-  if Length(Args) > 0 then
-    InterpObj.ExitValue := Args[0].Clone(True)
-  else
-  begin
-    InterpObj.ExitValue := InterpObj.NewValue;
-    InterpObj.ExitValue.Kind := vkNull;
-  end;
-  InterpObj.HasExit := True;
-  Result := InterpObj.ExitValue.Clone(False);
-end;
-
-function BuiltInLen(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
-var
-  Arg: TSardValue;
-  InterpObj: TInterpreter;
-begin
-  InterpObj := TInterpreter(Interp);
-  if Length(Args) < 1 then
-    raise ESardError.Create('len requires one argument');
-  Arg := Args[0];
-  Result := InterpObj.NewValue;
-  Result.Kind := vkInteger;
-  if Arg.Kind = vkArray then
-    Result.IntValue := Arg.ArrayItems.Count
-  else if Arg.Kind = vkString then
-    Result.IntValue := Length(Arg.StrValue)
-  else
-  begin
-    Result.Release;
-    raise ESardError.CreateFmt('len requires an array or string, got %s', [Arg.KindName]);
-  end;
-end;
-
-function BuiltInNow(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
-var
-  InterpObj: TInterpreter;
-begin
-  InterpObj := TInterpreter(Interp);
-  Result := InterpObj.NewValue;
-  Result.Kind := vkDate;
-  Result.FloatValue := Now;
-end;
-
-function BuiltInTimestamp(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
-var
-  InterpObj: TInterpreter;
-begin
-  InterpObj := TInterpreter(Interp);
-  Result := InterpObj.NewValue;
-  Result.Kind := vkInteger;
-  Result.IntValue := DateTimeToUnix(Now);
-end;
-
-function BuiltInSleep(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
-var
-  Ms: Int64;
-  InterpObj: TInterpreter;
-begin
-  InterpObj := TInterpreter(Interp);
-  if Length(Args) < 1 then
-    raise ESardError.Create('sleep requires one argument');
-  if Args[0].Kind = vkInteger then
-    Ms := Args[0].IntValue
-  else if Args[0].Kind = vkNumber then
-    Ms := Trunc(Args[0].FloatValue)
-  else
-    raise ESardError.CreateFmt('sleep requires an integer, got %s', [Args[0].KindName]);
-  if Ms < 0 then Ms := 0;
-  SysUtils.Sleep(Ms);
-  Result := InterpObj.NewValue;
-  Result.Kind := vkNull;
-end;
-
-function BuiltInClock(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
-var
-  InterpObj: TInterpreter;
-begin
-  InterpObj := TInterpreter(Interp);
-  Result := InterpObj.NewValue;
-  Result.Kind := vkInteger;
-  Result.IntValue := Int64(GetTickCount64);
 end;
 
 end.

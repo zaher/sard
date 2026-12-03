@@ -106,17 +106,14 @@ zeros = [0] * 3;              // [0, 0, 0]
 nums = nums + [40, 50];       // append elements
 
 // Control flow
-// There is no `else if`
 score : integer = 85;
 
 if (score >= 90) {
     print("Grade: A");
+} else if (score >= 80) {
+    print("Grade: B");
 } else {
-    if (score >= 80) {
-        print("Grade: B");
-    } else {
-        print("Grade: C or lower");
-    }
+    print("Grade: C or lower");
 };
 
 // Loops
@@ -583,6 +580,7 @@ print(sum);  // 150
 - Supports multi-threaded execution with independent AST trees
 - UTF-8 source encoding throughout
 - Case-insensitive identifiers
+- **Pascal-only runtime**: the implementation lives in `pas/` (FPC, Delphi-compatible). `antlr4/Sard.g4` is a reference grammar only; generated Java is not part of the runtime or build, and Sard has no Java/ANTLR dependency.
 
 ---
 

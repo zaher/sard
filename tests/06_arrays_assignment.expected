@@ -1,0 +1,13 @@
+array [1, 2, 3]
+index 2
+set-index [1, 99, 3]
+repeat [0, 0, 0]
+append [1, 99, 3, 40, 50]
+copy-a [1, 2, 3]
+copy-b [99, 2, 3]
+add-assign 15
+sub-assign 12
+multiply 24
+divide 6
+post-inc 1
+after-inc 2

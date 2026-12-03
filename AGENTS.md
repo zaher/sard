@@ -9,6 +9,7 @@ This is a sard a script programming language
 * Read documents in `help` folder
 * Try to update the documents (README/HELP etc) instead to update the code based on document
 * It is new project, so do not make legacy compatible, fix the demo/games/code if necessary
+* ANTLR is reference documentation only (`antlr4/Sard.g4`); generated Java under `antlr4/.antlr/` is not runtime or build code. Keep Sard Pascal-only and do not introduce a Java/ANTLR runtime dependency.
 
 ## Compile
 

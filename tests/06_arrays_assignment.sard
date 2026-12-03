@@ -1,0 +1,34 @@
+// Phase 0 regression: arrays, shallow copy, and compound assignment.
+
+nums = [1, 2, 3]
+print("array", nums)
+print("index", nums[1])
+
+nums[1] = 99
+print("set-index", nums)
+
+arr = [0] * 3
+print("repeat", arr)
+
+nums = nums + [40, 50]
+print("append", nums)
+
+a = [1, 2, 3]
+b = a
+b[0] = 99
+print("copy-a", a)
+print("copy-b", b)
+
+n = 10
+n += 5
+print("add-assign", n)
+n -= 3
+print("sub-assign", n)
+n = n * 2
+print("multiply", n)
+n = n / 4
+print("divide", n)
+
+i = 1
+print("post-inc", i++)
+print("after-inc", i)

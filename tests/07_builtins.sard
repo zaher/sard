@@ -1,0 +1,23 @@
+// Phase 2 regression: len, else-if, while-else, and exit.
+
+print("len-array", len([10, 20, 30]))
+print("len-string", len("sard"))
+
+score : integer = 85
+if (score >= 90) {
+    print("grade-a")
+} else if (score >= 80) {
+    print("grade-b")
+} else {
+    print("grade-c")
+}
+
+while (false) {
+    print("while-body")
+} else {
+    print("while-else")
+}
+
+print("before-exit")
+exit()
+print("after-exit")

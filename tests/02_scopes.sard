@@ -1,0 +1,32 @@
+// Phase 0 regression: block scope, scope-chain assignment, and callable scope.
+
+outer = 10
+{
+    inner = 20
+    print("inner-outer", outer)
+    print("inner-local", inner)
+    outer = 30
+}
+print("outer-updated", outer)
+
+block_value = {
+    a = 5
+    b = 10
+    a + b
+}
+print("block-value", block_value)
+
+explicit = {
+    temp = 3 + 4
+    = temp * 2
+}
+print("block-return", explicit)
+
+outer_val = 50
+counter : () {
+    local_count = 0
+    local_count += 1
+    = local_count
+}
+print("call-1", counter())
+print("call-2", counter())

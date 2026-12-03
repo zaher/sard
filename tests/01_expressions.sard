@@ -1,0 +1,31 @@
+// Phase 0 regression: expressions, operators, coercion, and type checks.
+
+print("add", 10 + 5)
+print("sub", 10 - 5)
+print("mul", 10 * 5)
+print("div", 10 / 5)
+print("mod", 17 mod 5)
+print("pow", 2 ^ 3)
+print("precedence", 1 + 2 * 3)
+print("parens", (1 + 2) * 3)
+print("left-assoc", 10 - 3 - 2)
+print("unary", -5)
+print("not", not false)
+print("and", true and false)
+print("or", true or false)
+print("compare", 0 <= 5)
+print("equal", 5 == 5)
+print("not-equal", 5 != 4)
+print("chain", 0 <= 5 < 10)
+print("concat", "Hello" + " " + "Sard")
+print("percent", 50%)
+percent_of = 200 * 75%
+print("percent-of", percent_of)
+print("standard-percent", 100 + 50%)
+markup = 100 + 50%
+print("markup", markup)
+discount = 100 - 20%
+print("discount", discount)
+print("cast-int", integer("42") + 1)
+print("cast-string", string(42) + "!")
+print("type-check", 42 == integer)

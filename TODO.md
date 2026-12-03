@@ -26,3 +26,6 @@
 * Inherited object/extend
 *
 * Continue (while, for, loop)
+
+* Rebuild graph after `.graphifyignore` exclusions; verify generated ANTLR and backup hubs are gone.
+* Continue interpreter split: Phase 4 calls/objects/references (see `doc/interpreter-modules.md`).
