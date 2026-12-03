@@ -14,6 +14,11 @@ procedure RunConsole;
 
 implementation
 
+{$ifndef FPC}
+const
+  LineEnding = sLineBreak;
+{$endif}
+
 {$IFDEF WINDOWS}
 uses
   Windows;
