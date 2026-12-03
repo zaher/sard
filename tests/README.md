@@ -56,6 +56,7 @@ Review the updated `.expected` files before committing them.
   assignment, increment
 - `07_builtins.sard` — `len`, `else if`, `while ... else`, and `exit`
 - `08_lvalues.sard` — member/index lvalues, prefix/postfix updates
+- `09_calls_objects.sard` — default/open parameters, object copy, references
 
 Keep these scripts deterministic: do not print `now`, `timestamp`, `clock`, or
 anything else that changes between runs.

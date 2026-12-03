@@ -1,0 +1,36 @@
+// Phase 4 regression: defaults, open parameters, and object helpers.
+
+base = 10
+addbase : (x, y = base) {
+    = x + y
+}
+print("caller-default", addbase(5))
+print("override-default", addbase(5, 2))
+
+sum : (first, rest...) {
+    total = first
+    for(rest, v) {
+        total += v
+    }
+    = total
+}
+print("open-one", sum(1))
+print("open-many", sum(1, 2, 3, 4))
+
+point : {
+    x : integer = 0
+    y : integer = 0
+}
+
+p = ~point
+p.x = 3
+p.y = 4
+print("new", p.x, p.y)
+
+q = ~~point
+q.x = 9
+print("copy", q.x, p.x)
+
+ref = @p
+ref.x = 30
+print("reference", ref.x, p.x)

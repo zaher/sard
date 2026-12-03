@@ -8,7 +8,7 @@ interface
 
 uses
   SysUtils, Classes, Math,
-  SardTypes, SardOperators, SardRuntimeAPI, SardBuiltins, SardLValues;
+  SardTypes, SardOperators, SardRuntimeAPI, SardBuiltins, SardLValues, SardCalls;
 
 type
   TInterpreter = class(TSardRuntime)
@@ -31,7 +31,6 @@ type
     function EvalMemberAccess(Node: TASTNode; Scope: TSardValue; ForCall: Boolean): TSardValue;
     function EvalActualValue(Node: TASTNode; Scope: TSardValue): TSardValue;
     function EvalIndexAccess(Node: TASTNode; Scope: TSardValue; ForAssign: Boolean): TSardValue;
-    function CallUserCallable(Callable: TSardValue; Scope: TSardValue; CallBase: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
     function EvalAssign(Node: TASTNode; Scope: TSardValue): TSardValue;
     function EvalDeclare(Node: TASTNode; Scope: TSardValue): TSardValue;
     function EvalReturn(Node: TASTNode; Scope: TSardValue): TSardValue;
@@ -679,144 +678,9 @@ begin
   Result := SardLValues.EvalIndexAccess(Self, Node, Scope, ForAssign);
 end;
 function TInterpreter.EvalCall(Node: TASTNode; Scope: TSardValue): TSardValue;
-var
-  Callee: TSardValue;
-  Args: TSardValueArray;
-  ArgNodes: TASTNodeArray;
-  Blocks: TASTNode;
-  I, J: Integer;
-  ArgListNode: TASTNode;
-  ArgNodeArr: TASTNodeArray;
-  BlockArr: TASTNodeArray;
-  BlockCount: Integer;
-  RawArg: TSardValue;
-  CallBase: TSardValue;
-
-  function IsBuiltinCallable(Obj: TSardValue): Boolean;
-  begin
-    Result := (Obj <> nil) and Obj.Callable and Assigned(Obj.BuiltinHandler);
-  end;
-
-  function NeedsRawArg(const Callee: TSardValue; Index: Integer): Boolean;
-  var
-    K: Integer;
-  begin
-    Result := False;
-    for K := 0 to High(Callee.RawArgIndexes) do
-      if Callee.RawArgIndexes[K] = Index then
-      begin
-        Result := True;
-        Exit;
-      end;
-  end;
-
 begin
-  Result := nil;
-  BlockCount := 0;
-  BlockArr := nil;
-  ArgNodeArr := nil;
-  SetLength(ArgNodeArr, 0);
-  try
-    { Separate argument lists and blocks from children.
-      BlockArr is allocated lazily: the common call f(args) has no blocks,
-      so we avoid a per-call dynamic array allocation. }
-    for I := 0 to Node.ChildCount - 1 do
-    begin
-      if Node.Children[I].Name = 'args' then
-      begin
-        ArgListNode := Node.Children[I];
-        SetLength(ArgNodeArr, ArgListNode.ChildCount);
-        for J := 0 to ArgListNode.ChildCount - 1 do
-          ArgNodeArr[J] := ArgListNode.Children[J];
-      end
-      else
-      begin
-        if BlockCount = 0 then
-          SetLength(BlockArr, Node.ChildCount);
-        BlockArr[BlockCount] := Node.Children[I];
-        Inc(BlockCount);
-      end;
-    end;
-
-    Blocks := nil;
-    if BlockCount > 0 then
-    begin
-      Blocks := TASTNode.Create(nkStatements, '', 0, 0);
-      Blocks.Name := 'blocks';
-      for I := 0 to BlockCount - 1 do
-        Blocks.AddChild(BlockArr[I]);
-    end;
-
-    { If the callee is a member access, evaluate its receiver once so the method
-      body can resolve member names against the real object. }
-    if Node.Left.Kind = nkMemberAccess then
-      CallBase := EvalActualValue(Node.Left.Left, Scope)
-    else
-      CallBase := nil;
-
-    { Evaluate callee. Suppress auto-calling of parameterless callables so that
-      explicit calls like f() or obj.method() receive the callable object itself. }
-    FNoAutoCall := True;
-    try
-      Callee := EvalExpression(Node.Left, Scope);
-    finally
-      FNoAutoCall := False;
-    end;
-    try
-      if not Callee.Callable then
-        raise ESardError.Create('Object is not callable');
-
-      try
-        { Build argument values; raw argument positions are passed as vkRawArg AST wrappers }
-        ArgNodes := ArgNodeArr;
-
-        Args := nil;
-        SetLength(Args, Length(ArgNodes));
-        for I := 0 to High(ArgNodes) do
-        begin
-          if ArgNodes[I] = nil then
-            Args[I] := nil
-          else if NeedsRawArg(Callee, I) then
-          begin
-            RawArg := NewValue;
-            RawArg.Kind := vkRawArg;
-            RawArg.RawNode := ArgNodes[I];
-            Args[I] := RawArg;
-          end
-          else
-            Args[I] := EvalExpression(ArgNodes[I], Scope);
-        end;
-
-        { Builtins cannot distinguish omitted arguments - supply null for empty slots }
-        if IsBuiltinCallable(Callee) then
-          for I := 0 to High(Args) do
-            if Args[I] = nil then
-              Args[I] := NullValue;
-
-        if IsBuiltinCallable(Callee) then
-          Result := Callee.BuiltinHandler(Self, Scope, Args, Blocks)
-        else
-          Result := CallUserCallable(Callee, Scope, CallBase, Args, Blocks);
-      finally
-        if CallBase <> nil then
-          CallBase.Release;
-      end;
-    finally
-      Callee.Release;
-      for I := 0 to High(Args) do
-        if Args[I] <> nil then
-          Args[I].Release;
-      if Blocks <> nil then
-      begin
-        { Blocks is a temporary wrapper; do not free the original AST children }
-        Blocks.ClearChildren;
-        Blocks.Free;
-      end;
-    end;
-  finally
-  end;
+  Result := SardCalls.EvalCall(Self, Node, Scope);
 end;
-
 function TInterpreter.EvalAssign(Node: TASTNode; Scope: TSardValue): TSardValue;
 var
   Owner: TSardValue;
@@ -1100,132 +964,17 @@ begin
 end;
 
 function TInterpreter.EvalObjectNew(Node: TASTNode; Scope: TSardValue): TSardValue;
-var
-  Proto: TSardValue;
-  Owner: TSardValue;
-  RootMem: TSardValue;
-  Pair: TSardValuePair;
 begin
-  Proto := FindVariable(Scope, Node.Name, Owner);
-  if Proto = nil then
-  begin
-    RootMem := FRoot.GetMember(Node.Name);
-    if RootMem <> nil then Proto := RootMem;
-  end;
-  if Proto = nil then
-    raise ESardError.CreateFmt('Undefined prototype: %s', [Node.Name]);
-  Result := NewValue;
-  Result.Kind := vkObject;
-  Result.Parent := Proto;
-  { Copy prototype members into instance so assignment clone preserves them }
-  for Pair in Proto.Members do
-    if Pair.Value <> nil then
-      Result.SetMember(Pair.Key, Pair.Value.Clone(False));
+  Result := SardCalls.EvalObjectNew(Self, Node, Scope);
 end;
-
 function TInterpreter.EvalObjectCopy(Node: TASTNode; Scope: TSardValue): TSardValue;
-var
-  Proto, Obj: TSardValue;
-  Owner: TSardValue;
-  RootMem: TSardValue;
-  Pair: TSardValuePair;
 begin
-  Proto := FindVariable(Scope, Node.Name, Owner);
-  if Proto = nil then
-  begin
-    RootMem := FRoot.GetMember(Node.Name);
-    if RootMem <> nil then Proto := RootMem;
-  end;
-  if Proto = nil then
-    raise ESardError.CreateFmt('Undefined prototype: %s', [Node.Name]);
-  Result := NewValue;
-  Result.Kind := vkObject;
-  Result.Parent := nil;
-  for Pair in Proto.Members do
-  begin
-    Obj := Pair.Value;
-    if Obj <> nil then
-      Result.SetMember(Pair.Key, Obj.Clone(False));
-  end;
+  Result := SardCalls.EvalObjectCopy(Self, Node, Scope);
 end;
-
 function TInterpreter.EvalReference(Node: TASTNode; Scope: TSardValue): TSardValue;
-var
-  Owner: TSardValue;
-  Name: string;
-  Index: Integer;
-  IsIndexed: Boolean;
-  OwnerOwned: Boolean;
-  Existing: TSardValue;
-  Target: TSardValue;
-  Arr: TSardValue;
-  Base: TSardValue;
-  Member: TSardValue;
-  MemberName: string;
-  Curr: TSardValue;
-  Found: Boolean;
 begin
-  Member := Default(TSardValue);
-  { @expr: for lvalues, return the actual stored object reference; otherwise eval expression }
-  if Node.Left = nil then
-  begin
-    Result := EvalExpression(Node.Left, Scope);
-    Exit;
-  end;
-
-  if Node.Left.Kind = nkIdentifier then
-  begin
-    Target := FindVariable(Scope, Node.Left.Name, Owner);
-    if Target = nil then Target := FRoot.GetMember(Node.Left.Name);
-    if Target = nil then
-      raise ESardError.CreateFmt('Undefined identifier: %s', [Node.Left.Name]);
-    Result := Target;
-    Result.AddRef;
-  end
-  else if Node.Left.Kind = nkMemberAccess then
-  begin
-    Base := EvalExpression(Node.Left.Left, Scope);
-    try
-      MemberName := Node.Left.Right.Name;
-      Found := False;
-      Curr := Base;
-      while Curr <> nil do
-      begin
-        if Curr.TryGetLocalMember(MemberName, Member) then
-        begin
-          Found := True;
-          Break;
-        end;
-        Curr := Curr.Parent;
-      end;
-      if not Found then
-        raise ESardError.CreateFmt('Member not found: %s', [MemberName]);
-      Result := Member;
-      Result.AddRef;
-      Result.Parent := Base;
-      Base.AddRef; { keep base alive as parent? Risk of leak. For now accept. }
-    finally
-      Base.Release;
-    end;
-  end
-  else if Node.Left.Kind = nkIndexAccess then
-  begin
-    if not EvalLValue(Node.Left, Scope, Owner, Name, Index, IsIndexed, OwnerOwned, Existing) then
-      raise ESardError.Create('Invalid reference target');
-    try
-      if not IsIndexed then
-        raise ESardError.Create('Reference target not indexed');
-      Arr := Owner;
-      Result := GetArrayElement(Arr, Index);
-      Result.AddRef;
-    finally
-      if OwnerOwned then Owner.Release;
-    end;
-  end
-  else
-    Result := EvalExpression(Node.Left, Scope);
+  Result := SardCalls.EvalReference(Self, Node, Scope);
 end;
-
 function TInterpreter.EvalTypeCast(Node: TASTNode; Scope: TSardValue): TSardValue;
 var
   Val: TSardValue;
@@ -1271,6 +1020,7 @@ function TInterpreter.CompareValues(A, B: TSardValue): Integer;
 begin
   Result := SardOperators.CompareValues(A, B);
 end;
+
 function IsImmutableKind(K: TValueKind): Boolean; inline;
 begin
   Result := SardOperators.IsImmutableKind(K);
@@ -1280,138 +1030,10 @@ function TInterpreter.GetArrayElement(Arr: TSardValue; Index: Integer): TSardVal
 begin
   Result := SardLValues.GetArrayElement(Arr, Index);
 end;
+
 procedure TInterpreter.SetArrayElement(Arr: TSardValue; Index: Integer; Value: TSardValue);
 begin
   SardLValues.SetArrayElement(Arr, Index, Value);
-end;
-function TInterpreter.CallUserCallable(Callable: TSardValue; Scope: TSardValue; CallBase: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
-var
-  CallScope: TSardValue;
-  I, J, OpenIdx: Integer;
-  ParamName: string;
-  ArgValue, Arr, V: TSardValue;
-  BlockNode: TASTNode;
-  BlocksArray: TSardValue;
-  BlockVal: TSardValue;
-  SavedReturn: TSardValue;
-  SavedHasReturn: Boolean;
-  SavedExitValue: TSardValue;
-  SavedHasExit: Boolean;
-
-begin
-  Result := nil;
-  { A single scope holds both parameters and body locals (one allocation per
-    call instead of two). Params and locals share a frame, as in CPython. }
-  if CallBase <> nil then
-    CallScope := NewScope(CallBase)
-  else
-    CallScope := NewScope(Scope);
-  try
-    { Bind arguments; omitted arguments use the declared default or null }
-    OpenIdx := Callable.OpenParamIndex;
-    for I := 0 to Callable.Params.Count - 1 do
-    begin
-      ParamName := Callable.Params[I];
-      if I = OpenIdx then
-      begin
-        { Open parameter collects all remaining arguments into an array }
-        Arr := NewValue;
-        Arr.Kind := vkArray;
-        for J := I to High(Args) do
-        begin
-          if Args[J] <> nil then
-          begin
-            if IsImmutableKind(Args[J].Kind) then
-            begin
-              Args[J].AddRef;
-              Arr.ArrayItems.Add(Args[J]);
-            end
-            else
-              Arr.ArrayItems.Add(Args[J].Clone(True));
-          end
-          else
-          begin
-            V := NewValue;
-            V.Kind := vkNull;
-            Arr.ArrayItems.Add(V);
-          end;
-        end;
-        ArgValue := Arr;
-      end
-      else if (I <= High(Args)) and (Args[I] <> nil) then
-      begin
-        if IsImmutableKind(Args[I].Kind) then
-        begin
-          Args[I].AddRef;
-          ArgValue := Args[I];
-        end
-        else
-          ArgValue := Args[I].Clone(True);
-      end
-      else if (I <= High(Callable.ParamDefaults)) and (Callable.ParamDefaults[I] <> nil) then
-        ArgValue := EvalExpression(Callable.ParamDefaults[I], Scope)
-      else
-      begin
-        ArgValue := NewValue;
-        ArgValue.Kind := vkNull;
-      end;
-      CallScope.SetMember(ParamName, ArgValue);
-      ArgValue.Release;
-    end;
-
-    { Bind blocks as array of objects named by block name }
-    if (Blocks <> nil) and (Blocks.ChildCount > 0) then
-    begin
-      BlocksArray := NewValue;
-      BlocksArray.Kind := vkArray;
-      for I := 0 to Blocks.ChildCount - 1 do
-      begin
-        BlockNode := Blocks.Children[I];
-        BlockVal := NewValue;
-        BlockVal.Kind := vkObject;
-        BlockVal.Callable := False;
-        if BlockNode.Name <> '' then
-          BlockVal.SetMember('name', NewValue) { placeholder }
-        else
-          BlockVal.SetMember('name', NewValue);
-        { Store AST in a custom way? We don't have a field. Skip for now. }
-        BlocksArray.ArrayItems.Add(BlockVal);
-        BlockVal.Release;
-      end;
-      CallScope.SetMember('_blocks', BlocksArray);
-      BlocksArray.Release;
-    end;
-
-    { Execute body in the same scope }
-    SavedReturn := FReturnValue;
-    SavedHasReturn := FHasReturn;
-    SavedExitValue := FExitValue;
-    SavedHasExit := FHasExit;
-    FReturnValue := nil;
-    FHasReturn := False;
-    FExitValue := nil;
-    FHasExit := False;
-    try
-      Result := EvalStatements(Callable.Body, CallScope);
-      if FHasExit then
-      begin
-        if Result <> nil then Result.Release;
-        Result := FExitValue;
-        FExitValue := nil;
-        FHasExit := False;
-      end;
-    finally
-      if FReturnValue <> nil then FReturnValue.Release;
-      FReturnValue := SavedReturn;
-      FHasReturn := SavedHasReturn;
-      if FExitValue <> nil then FExitValue.Release;
-      FExitValue := SavedExitValue;
-      FHasExit := SavedHasExit;
-    end;
-    if Result = nil then Result := NewValue;
-  finally
-    CallScope.Release;
-  end;
 end;
 
 end.

@@ -36,7 +36,7 @@ changing Sard's observable behavior.
 | `SardOperators.pas` | Binary/unary operators, coercion, comparison, truthiness, immutable-kind helper | `SardTypes` |
 | `SardBuiltins.pas` | `print`, `if`, `while`, `loop`, `for`, `break`, `exit`, `len`, `now`, `timestamp`, `sleep`, `clock` | `SardTypes`, `SardOperators`, `SardRuntimeAPI` |
 | `SardLValues.pas` | Lvalue resolution, member/index access, array element helpers | `SardTypes`, `SardOperators`, `SardRuntimeAPI` |
-| `SardCalls.pas` | Callable invocation, closures, object construction/copy, references | `SardTypes`, `SardRuntimeAPI` |
+| `SardCalls.pas` | Callable invocation, closures, object construction/copy, references | `SardTypes`, `SardOperators`, `SardRuntimeAPI`, `SardLValues` |
 | `SardEval.pas` | Node dispatch, literals, identifiers, arrays, expression glue | all service units above |
 | `SardInterp.pas` | `TInterpreter` state, public API, registration, orchestration | all units above |
 
@@ -164,6 +164,10 @@ Move these responsibilities into `SardCalls.pas`:
 This is the highest-risk phase because it touches scopes, reference counting,
 and callable objects. Keep ownership changes out of this phase.
 
+`TInterpreter` keeps thin wrappers for `EvalCall`, `EvalObjectNew`,
+`EvalObjectCopy`, and `EvalReference`. `CallUserCallable` is private to
+`SardCalls.pas`; it has no other callers.
+
 ### Phase 5 - Evaluator
 
 Move AST dispatch into `SardEval.pas`:
@@ -204,8 +208,11 @@ services, and built-in registration.
   moved to `SardLValues.pas`; `TSardRuntime` now exposes variable lookup, root,
   auto-call state, and calls; added `08_lvalues.sard` coverage; FPC build and
   all regression tests green.
-- Phase 4 - next: extract calls, object construction/copy, and references into
-  `SardCalls.pas`.
+- Phase 4 - complete: calls, argument binding, object construction/copy, and
+  references moved to `SardCalls.pas`; added `09_calls_objects.sard` coverage;
+  FPC build and all regression tests green.
+- Phase 5 - next: extract AST dispatch and expression evaluators into
+  `SardEval.pas`.
 
 ## Risks and guards
 
