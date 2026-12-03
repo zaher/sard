@@ -22,9 +22,10 @@
 * Named params: `f(b: 2, a: 1)` fills parameters by name (positional first, no duplicates/unknown names, open param not nameable, builtins reject). See test_named_params / PASS27 / ERR16.
 * Overloaded params: redeclaring `f : (params) {...}` in the same scope chains the previous user callable as an overload candidate; call dispatch scores exact arity / defaults-tolerant arity / open-parameter fits, +1 per positional parameter-type match, newest wins ties (same-signature redefinition still replaces). Objects and builtins are not chainable. See test_overloads / PASS28 / ERR17.
 * Namespace + extend namespace: `namespace Name { ... }` creates/merges a namespace object; `extend Name { ... }` merges into an existing one (unknown name or non-object errors; `extend("Name") { }` also works). Members qualify (`Name.member`), siblings resolve by short name, and extending a callable adds an overload. Parser: a named block may now be the first postfix link (`ident { ... }` after a bare callee). See test_namespace / PASS29 / ERR18.
+* Inherited object/extend: `name : proto { ... }` declares an object inheriting from another object (non-type word before the block; built-in type words keep the return-type reading). Unknown/non-object prototype errors; chains are open-ended; `~`/`~~` flatten the whole chain's members onto each instance (per-instance inherited data, ctor/dtor run with receiver). See test_inherit / PASS30 / ERR19.
 * Graph rebuilt after `.graphifyignore` exclusions
 * Interpreter split complete: see `doc/interpreter-modules.md`.
 
 ## TODO
 
-* Inherited object/extend
+* (language feature list complete — see Done; next steps are engine/demos work)

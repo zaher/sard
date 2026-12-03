@@ -1,0 +1,39 @@
+// Inheritance: `name : proto { ... }` creates an object that inherits
+// from another object. Member lookup falls through the prototype chain;
+// instances get their own copy of every inherited member, so inherited
+// data (including from the ctor) is per-instance.
+animal : {
+    sound = "?"
+    speak : () { = this.sound }
+}
+dog : animal {
+    sound = "woof"
+    bark : () { = "ruff" }
+}
+puppy : dog { }
+
+d = ~dog
+print(d.speak())          // woof  (inherited method, own data)
+print(d.bark())           // ruff  (own method)
+p = ~puppy
+print(p.speak())          // woof  (two levels deep)
+
+// each instance owns its inherited data
+count : {
+    ctor : () { this.n = this.n + 1 }
+    n = 0
+}
+sub : count { }
+a1 = ~sub
+a2 = ~sub
+print(a1.n)               // 1  (not 2 - per-instance state)
+print(a2.n)               // 1
+
+// writing to an instance never touches the prototype
+d.sound = "growl"
+print(dog.sound)          // woof
+print(animal.sound)       // ?
+
+// ~~ on an inheriting object flattens the chain too
+c = ~~sub
+print(c.n)                // 1  (ctor runs on ~~ as well)

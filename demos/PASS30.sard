@@ -1,0 +1,16 @@
+// Inheritance
+animal : {
+    sound = "?"
+    legs : integer = 0
+    speak : () { = this.sound }
+}
+dog : animal {
+    sound = "woof"
+    legs : integer = 4
+    bark : () { = "ruff" }
+}
+rex = ~dog
+print(rex.speak())    // woof (inherited method)
+print(rex.bark())     // ruff (own method)
+print(rex.legs)       // 4    (inherited data, per instance)
+print(animal.legs)    // 0    (prototype unchanged)

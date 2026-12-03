@@ -1,0 +1,6 @@
+// Inheriting from an unknown name
+// ERROR: base_obj was never declared
+derived : base_obj {
+    x = 1
+}
+print(derived.x)

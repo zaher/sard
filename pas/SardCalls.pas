@@ -572,6 +572,39 @@ begin
   DtorRuntime.ContinueDepth := SavedContinue;
 end;
 
+{ Collect the prototype chain (Proto and its object ancestors, nearest
+  first) and copy every member onto Dest, farthest first so the nearest
+  definition wins. This gives each instance its own storage for inherited
+  data members, matching the direct-prototype behavior of ~. The walk
+  stops at scope objects (the declaring scope of a plain object). }
+procedure CopyChainMembers(Proto, Dest: TSardValue);
+var
+  Chain: array of TSardValue;
+  Count, K, Cap: Integer;
+  Curr: TSardValue;
+  Pair: TSardValuePair;
+begin
+  Count := 0;
+  Cap := 4;
+  SetLength(Chain, Cap);
+  Curr := Proto;
+  while (Curr <> nil) and (not Curr.IsScope) and (Curr.Kind = vkObject) do
+  begin
+    if Count = Cap then
+    begin
+      Cap := Cap * 2;
+      SetLength(Chain, Cap);
+    end;
+    Chain[Count] := Curr;
+    Inc(Count);
+    Curr := Curr.Parent;
+  end;
+  for K := Count - 1 downto 0 do
+    for Pair in Chain[K].Members do
+      if Pair.Value <> nil then
+        Dest.SetMember(Pair.Key, Pair.Value.Clone(False));
+end;
+
 function EvalObjectNew(Runtime: TSardRuntime; Node: TASTNode;
   Scope: TSardValue): TSardValue;
 var
@@ -580,7 +613,6 @@ var
   RootMem: TSardValue;
   Ctor: TSardValue;
   Ret: TSardValue;
-  Pair: TSardValuePair;
 begin
   Proto := Scope.LookupMember(Node.Name, Owner);
   if Proto = nil then
@@ -593,10 +625,9 @@ begin
   Result := Runtime.NewValue;
   Result.Kind := vkObject;
   Result.SetParent(Proto);
-  { Copy prototype members into instance so assignment clone preserves them }
-  for Pair in Proto.Members do
-    if Pair.Value <> nil then
-      Result.SetMember(Pair.Key, Pair.Value.Clone(False));
+  { Copy the prototype chain members into the instance so assignment
+    clone preserves them and each instance owns inherited data. }
+  CopyChainMembers(Proto, Result);
   { Constructor: a callable `ctor` member runs with the new instance as
     receiver; its return value is ignored and errors propagate. }
   Ctor := Result.GetMember('ctor');
@@ -610,12 +641,11 @@ end;
 function EvalObjectCopy(Runtime: TSardRuntime; Node: TASTNode;
   Scope: TSardValue): TSardValue;
 var
-  Proto, Obj: TSardValue;
+  Proto: TSardValue;
   Owner: TSardValue;
   RootMem: TSardValue;
   Ctor: TSardValue;
   Ret: TSardValue;
-  Pair: TSardValuePair;
 begin
   Proto := Scope.LookupMember(Node.Name, Owner);
   if Proto = nil then
@@ -629,13 +659,9 @@ begin
   Result.Kind := vkObject;
   Result.SetParent(Proto);
   { Like ~, the copy keeps the prototype as parent for name resolution;
-    state is not shared because all members are copied onto the instance. }
-  for Pair in Proto.Members do
-  begin
-    Obj := Pair.Value;
-    if Obj <> nil then
-      Result.SetMember(Pair.Key, Obj.Clone(False));
-  end;
+    state is not shared because the whole chain's members are copied
+    onto the instance. }
+  CopyChainMembers(Proto, Result);
   Ctor := Result.GetMember('ctor');
   if (Ctor <> nil) and Ctor.Callable then
   begin

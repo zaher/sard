@@ -153,10 +153,17 @@ declaration-body    := type ("=" expression)?
                           A block immediately after ":" is ALWAYS a
                           callable declaration, never a variable
                           initialized with a block — use "=" for that.
+                          DISAMBIGUATION: when the type word is followed
+                          by a block (no "="), a built-in type-name is a
+                          parameterless callable return type, and any
+                          other identifier names the prototype object to
+                          inherit from — "name : proto block"
+                          (GRAMMAR.md section 8.8). An unknown or
+                          non-object prototype is an error.
                           GRAMMAR.md §5.1. Redeclaring a user callable
-                           with parameters in the same scope chains the
-                           previous definition as an overload candidate
-                           (section 5.7) *)
+                          with parameters in the same scope chains the
+                          previous definition as an overload candidate
+                          (section 5.7) *)
 
 parameter-list      := "(" (parameter ("," parameter)*)? ")"
 

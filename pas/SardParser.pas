@@ -331,6 +331,22 @@ begin
     Advance;
     SkipNewlinesBeforeContinuation;
 
+    { Object with a prototype: `name : proto` followed by a block. A
+      non-type word directly before a block names the object to inherit
+      from; a built-in type word stays a parameterless callable with a
+      return type. }
+    if (FCurrent.Kind = tkLBrace) and (not IsTypeName(TypeName)) then
+    begin
+      BlockNode := ParseBlock();
+      Result := NewNode(nkDeclare);
+      Result.Name := Name;
+      Result.Typ := TypeName;
+      Result.HasParamList := False;
+      Result.AddChild(BlockNode);
+      ParseStatementTerm;
+      Exit;
+    end;
+
     // Callable with return type and (optional) params: name : type { } or name : type (params) { } }
     if (FCurrent.Kind = tkLBrace) or (FCurrent.Kind = tkLParen) then
     begin

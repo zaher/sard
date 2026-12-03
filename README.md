@@ -473,6 +473,28 @@ acc.withdraw($30);
 print(acc.get_balance());   // $70
 ```
 
+### Inheritance
+An object can inherit from another object by naming it after the `:`:
+
+```sard
+animal : {
+    sound = "?";
+    speak : () { = this.sound };
+}
+dog : animal {          // dog inherits from animal
+    sound = "woof";     //   overrides data
+    bark : () { = "ruff" };
+}
+
+rex = ~dog;
+print(rex.speak());     // woof (inherited method, local data)
+print(rex.bark());      // ruff
+```
+
+Chains are open-ended (`puppy : dog { }`), and `~`/`~~` give every
+instance its own copy of the inherited members, so prototypes are never
+modified through instances.
+
 ### Block Returns
 Use `=` at statement level to set block return value:
 

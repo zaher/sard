@@ -1110,8 +1110,11 @@ A newline before `=` does **not** continue a variable declaration; it terminates
 - `name : (params) { ... }` — declares a callable object with parameters
 - `name : type { ... }` — declares a callable with return type and no parameters
 - `name : type (params) { ... }` — declares a callable with return type and parameters
+- `name : proto { ... }` — declares an **object inheriting from `proto`** (section 8.8)
 - `name : (params)` — declares a callable signature (parameters only, no body); serves as a forward declaration or abstract interface
 - The above forms also work when a newline appears before `{` or before `(`
+
+**Type word vs prototype:** When a block follows the word after `:` (no `=`), a built-in type name (`integer`, `number`, `string`, `boolean`, `color`, `currency`, `array`, `object`) makes it a callable return type, while any other identifier names the prototype object to inherit from — `dog : animal { ... }`. See section 8.8.
 
 **Parameters:**
 
@@ -1593,9 +1596,9 @@ All values in Sard are `SardObject`s with:
 
 ### 8.2 Prototype Chain
 
-When constructing with `~Proto`, the new instance's `parent` is set to `Proto`. Member lookup falls through to the prototype. Writing to a member creates a shadowing property on the instance, leaving the prototype unchanged.
+When constructing with `~Proto`, the new instance's `parent` is set to `Proto`, and every member of `Proto` (and of its own prototypes, see 8.8) is copied onto the instance. Member lookup falls through the parent chain; since the copy already gives the instance its own data members, writes land on the instance and leave the prototype unchanged.
 
-When constructing with `~~Proto`, a shallow copy of all members is made; the new instance does **not** share state with the prototype.
+When constructing with `~~Proto`, the same chain copy is made and the `ctor` (8.6) runs as well; the new instance does **not** share state with the prototype.
 
 ### 8.3 Reference Operator
 
@@ -1712,6 +1715,45 @@ makes a copy (the copy keeps the prototype for lookup). Use `@` to share
 result of `~Proto`, a literal, or a call — is stored directly instead of
 being copied, so temporary instances do not produce spurious ctor/dtor
 side effects.
+
+### 8.8 Inheritance (`name : proto { ... }`)
+
+An object declaration may name another object to inherit from by putting
+that name where a type annotation would go:
+
+```sard
+animal : {
+    sound = "?"
+    speak : () { = this.sound }
+}
+dog : animal {          // dog inherits from animal
+    sound = "woof"      //   overrides the data member
+    bark : () { = "ruff" }
+}
+puppy : dog { }         // empty body: pure inheritance
+
+rex = ~dog
+print(rex.speak())      // woof  (inherited method finds the local sound)
+print(rex.bark())       // ruff
+```
+
+- The word between `:` and the block must be a **non-type identifier**;
+  a built-in type name keeps its old meaning (parameterless callable
+  return type, section 5.1). An unknown prototype name raises
+  `Unknown prototype`, and inheriting from a non-object raises
+  `Cannot inherit from non-object`.
+- The chain is open-ended: instances of `dog` see members of `animal`,
+  `puppy` sees `dog` then `animal`. Member lookup walks the chain
+  nearest-first.
+- `~Proto` and `~~Proto` copy **every member of the whole chain** onto
+  the new instance (nearest definition wins; array and object members
+  are copied the same way `~` copies them — the member itself becomes
+  the instance's own value). Each instance therefore has its own
+  storage for inherited data, and the prototype is never modified
+  through an instance. Because copies carry the members themselves,
+  inherited methods and `ctor`/`dtor` run with the instance as receiver.
+- Inside inherited methods `this` is the instance (section 8.6), so
+  overrides of data members are picked up by inherited code.
 
 ---
 

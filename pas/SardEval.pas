@@ -443,7 +443,7 @@ end;
 function EvalDeclare(Runtime: TSardRuntime; Node: TASTNode;
   Scope: TSardValue): TSardValue;
 var
-  Value, Callable, Old: TSardValue;
+  Value, Callable, Old, Proto: TSardValue;
   Cloned: TSardValue;
   I: Integer;
   Pair: TSardValuePair;
@@ -494,6 +494,20 @@ begin
         A callable with explicit empty param list () is not executed at declaration. }
       if (Callable.Params.Count = 0) and not Node.HasParamList then
       begin
+        { `name : proto ...` - inherit from an existing object: the
+          new object's parent becomes the prototype instead of the
+          declaring scope, so member lookup falls through to it. }
+        if Node.Typ <> '' then
+        begin
+          Proto := Scope.GetMember(Node.Typ);
+          if Proto = nil then
+            Proto := Runtime.Root.GetMember(Node.Typ);
+          if Proto = nil then
+            raise ESardError.CreateFmt('Unknown prototype: %s', [Node.Typ]);
+          if Proto.Kind <> vkObject then
+            raise ESardError.CreateFmt('Cannot inherit from non-object: %s', [Node.Typ]);
+          Callable.Parent := Proto;
+        end;
         ExecScope := Runtime.NewScope(Scope);
         SavedReturn := Runtime.ReturnValue;
         SavedHasReturn := Runtime.HasReturn;
