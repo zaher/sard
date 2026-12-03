@@ -1839,6 +1839,7 @@ These operators are built into the parser with fixed precedence tables. They can
 | `%` | Postfix | Percent (divide by 100) |
 | `++` | Prefix/postfix | Increment |
 | `--` | Prefix/postfix | Decrement |
+| `..` | Binary infix | Integer range — evaluates to an inclusive integer `array` (lowest precedence, section 9.4) |
 
 **Value Comparison Operators:**
 | Operator | Behavior |
@@ -2154,6 +2155,28 @@ for([1, 2, 3, 4, 5], v) {
 ```
 
 **Note:** `for` is an ordinary built-in callable object, not a reserved word. It can be shadowed by local declarations or passed around like any other callable.
+
+#### Ranges: `start..end`
+
+The `..` operator builds an inclusive **integer range**. Standalone it evaluates to an `array` of integers; inside a `for` collection the loop iterates the range directly without building the array.
+
+```sard
+for (1..5, i) {
+    print(i)             // 1 2 3 4 5
+}
+
+nums = 1..4
+print(nums)              // [1, 2, 3, 4]
+
+sum = 0
+for (1..10, k) { sum += k }
+print(sum)               // 55
+```
+
+- Both bounds are expressions that must evaluate to `integer`; anything else raises `range bounds must be integers` (catchable)
+- Ascending only: an empty result when `start > end`
+- Lowest-precedence operator — `1..n + 1` groups as `1..(n + 1)`
+- In `for (a..b, v)` the bounds are evaluated once before the loop
 
 #### `break`
 
@@ -2797,6 +2820,7 @@ When the language changes: update `grammar.ebnf` and add a PASS/ERR conformance 
 | `--` | Decrement (prefix or postfix) |
 | `+=` | Compound addition assignment |
 | `-=` | Compound subtraction assignment |
+| `..` | Integer range (value / `for` collection) |
 | `#` | Color literal prefix |
 | `{ }` | Block / object body / named block body |
 | `identifier { }` | Named block (e.g. `named_block { ... }`) |

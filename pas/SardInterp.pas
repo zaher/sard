@@ -105,7 +105,7 @@ begin
   RegisterBuiltin('if',        @BuiltInIf);
   RegisterBuiltin('while',     @BuiltInWhile, [0]);
   RegisterBuiltin('loop',      @BuiltInLoop, [1]);
-  RegisterBuiltin('for',       @BuiltInFor, [1]);
+  RegisterBuiltin('for',       @BuiltInFor, [0, 1]);
   RegisterBuiltin('break',     @BuiltInBreak);
   RegisterBuiltin('continue',  @BuiltInContinue);
   RegisterBuiltin('exit',      @BuiltInExit);

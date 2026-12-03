@@ -208,7 +208,11 @@ block               := "{" block-body "}"
 
 block-body          := statement*
 
-expression          := logical-or
+expression          := logical-or (".." logical-or)*
+                       (* Range operator: lowest precedence,
+                          left-associative; evaluates to the integer
+                          array from the left bound through the right
+                          bound. GRAMMAR.md section 9.4 *)
 
 logical-or          := logical-and (("|" | "or") logical-and)*
 

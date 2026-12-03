@@ -1,0 +1,9 @@
+// Ranges
+for (1..3, i) {
+    print("row {i}")          // row 1 / row 2 / row 3
+}
+nums = 1..4
+print(nums)                   // [1, 2, 3, 4]
+sum = 0
+for (1..10, k) { sum = sum + k }
+print(sum)                    // 55

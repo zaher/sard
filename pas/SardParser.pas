@@ -819,8 +819,20 @@ begin
 end;
 
 function TParser.ParseExpression(StartNode: TASTNode): TASTNode;
+var
+  Left, Node: TASTNode;
 begin
-  Result := ParseLogicalOr(StartNode);
+  Left := ParseLogicalOr(StartNode);
+  { Range operator: lowest precedence, left-associative. }
+  while FCurrent.Kind = tkRange do
+  begin
+    Advance;
+    Node := NewNode(nkRange);
+    Node.Left := Left;
+    Node.Right := ParseLogicalOr();
+    Left := Node;
+  end;
+  Result := Left;
 end;
 
 function TParser.ParseLogicalOr(StartNode: TASTNode): TASTNode;

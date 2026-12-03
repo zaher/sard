@@ -518,6 +518,13 @@ begin
           Result := tkEllipsis;
           Exit;
         end;
+        if PeekAt(1) = '.' then
+        begin
+          Advance; Advance;
+          FTokenText := '..';
+          Result := tkRange;
+          Exit;
+        end;
         Advance; FTokenText := '.'; Result := tkDot; Exit;
       end;
     '=': begin Advance; FTokenText := '='; Result := tkAssign; Exit; end;

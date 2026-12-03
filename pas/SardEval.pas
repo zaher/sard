@@ -29,6 +29,7 @@ function EvalPostfixIncDec(Runtime: TSardRuntime; Node: TASTNode; Scope: TSardVa
 function EvalDeclare(Runtime: TSardRuntime; Node: TASTNode; Scope: TSardValue): TSardValue; forward;
 function EvalReturn(Runtime: TSardRuntime; Node: TASTNode; Scope: TSardValue): TSardValue; forward;
 function EvalArray(Runtime: TSardRuntime; Node: TASTNode; Scope: TSardValue): TSardValue; forward;
+function EvalRange(Runtime: TSardRuntime; Node: TASTNode; Scope: TSardValue): TSardValue; forward;
 function EvalTypeCast(Runtime: TSardRuntime; Node: TASTNode; Scope: TSardValue): TSardValue; forward;
 
 function EvalStatements(Runtime: TSardRuntime; Node: TASTNode;
@@ -114,6 +115,7 @@ begin
     nkDeclare: Result := EvalDeclare(Runtime, Node, Scope);
     nkReturn: Result := EvalReturn(Runtime, Node, Scope);
     nkArray: Result := EvalArray(Runtime, Node, Scope);
+    nkRange: Result := EvalRange(Runtime, Node, Scope);
     nkObjectNew: Result := SardCalls.EvalObjectNew(Runtime, Node, Scope);
     nkObjectCopy: Result := SardCalls.EvalObjectCopy(Runtime, Node, Scope);
     nkReference: Result := SardCalls.EvalReference(Runtime, Node, Scope);
@@ -618,6 +620,35 @@ begin
     finally
       Elem.Release;
     end;
+  end;
+end;
+
+{ Range: Lo .. Hi evaluates to an integer array [Lo..Hi] ascending; an
+  empty array when Lo > Hi. Both bounds must be integers. }
+function EvalRange(Runtime: TSardRuntime; Node: TASTNode;
+  Scope: TSardValue): TSardValue;
+var
+  Lo, Hi, Item: TSardValue;
+  I, N: Int64;
+begin
+  Lo := Runtime.EvalExpression(Node.Left, Scope);
+  Hi := Runtime.EvalExpression(Node.Right, Scope);
+  try
+    if (Lo.Kind <> vkInteger) or (Hi.Kind <> vkInteger) then
+      raise ESardError.Create('range bounds must be integers');
+    Result := Runtime.NewValue;
+    Result.Kind := vkArray;
+    N := Hi.IntValue - Lo.IntValue + 1;
+    for I := 0 to N - 1 do
+    begin
+      Item := Runtime.NewValue;
+      Item.Kind := vkInteger;
+      Item.IntValue := Lo.IntValue + I;
+      Result.ArrayItems.Add(Item);
+    end;
+  finally
+    Lo.Release;
+    Hi.Release;
   end;
 end;
 

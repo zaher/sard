@@ -1,0 +1,4 @@
+// range bounds must be integers
+// ERROR: range bounds must be integers
+x = "a" .. "b"
+print(x)

@@ -23,7 +23,7 @@ type
     tkEOF,
     tkInteger, tkNumber, tkHex, tkString, tkColor, tkCurrency, tkDate, tkNone,
     tkIdentifier,
-    tkColon, tkSemicolon, tkComma, tkDot,
+    tkColon, tkSemicolon, tkComma, tkDot, tkRange,
     tkAssign, tkTypeCheck,
     tkLessGreater, tkBangEqual, tkLess, tkGreater, tkLessEqual, tkGreaterEqual,
     tkPlus, tkMinus, tkStar, tkSlash, tkCaret, tkPercent,
@@ -44,7 +44,8 @@ type
     nkObjectNew, nkObjectCopy, nkReference,
     nkTypeCast,
     nkNamedArg,
-    nkStatements
+    nkStatements,
+    nkRange
   );
 
   { Runtime value kinds }

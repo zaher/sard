@@ -31,9 +31,10 @@
 * import / run: `import("f.sard")` loads + runs a file once in the root scope (path marked before the run, so cycles terminate; repeated import returns none); `run("f.sard")` executes the file every call in a fresh root-fallback scope; both return the file's last-statement value and raise a catchable error for missing files. Relative names resolve against `TInterpreter.ScriptDir` (the console sets it to the script's folder), then the current directory. See test_import / PASS34 / ERR22.
 * String toolbox: `upper`, `lower`, `trim`, `split` (keeps empty pieces), `join` (separator optional), `replace` (all occurrences; empty from = no-op), `find` (0-based, -1), `contains` (case-sensitive). Bad types raise catchable errors. See test_strings / PASS35 / ERR23.
 * String interpolation: `{expr}` in any string literal is evaluated per use and rendered like print; `{{`/`}}` give literal braces; empty/unparsable interpolation is a parse error; compiles to `concat(...)` (exposed builtin). PASS24/test_preprocessor updated to doubled braces. See test_interp / PASS36 / ERR24.
+* Ranges: `start..end` is a lowest-precedence operator building an inclusive integer `array`; in `for (a..b, v)` the loop steps the range directly without allocating. Integer bounds only (catchable error). See test_ranges / PASS37 / ERR25.
 
 ## TODO
-* Ranges for `for`: `for (1..10, i)`
+
 * REPL mode (no file argument) and stdin scripting (`sard -` or piped input)
 * try/finally (after try/catch)
 

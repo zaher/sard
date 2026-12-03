@@ -424,6 +424,10 @@ var
   LoopContinueDepth: Integer;
   BodyResult: TSardValue;
   Container: TSardValue;
+  ContainerOwn: TSardValue;
+  RangeNode: TASTNode;
+  LoVal, HiVal: TSardValue;
+  LoI, HiI, Cur: Int64;
   VarName: string;
   ElemValue: TSardValue;
   Ch: Char;
@@ -480,10 +484,6 @@ begin
   if Length(Args) < 2 then
     raise ESardError.Create('for requires two arguments: collection and variable name');
 
-  Container := Args[0];
-  if Container = nil then
-    raise ESardError.Create('for collection is nil');
-
   if (Args[1] = nil) or (Args[1].Kind <> vkRawArg) or (Args[1].RawNode = nil) or (Args[1].RawNode.Kind <> nkIdentifier) then
     raise ESardError.Create('for second argument must be a variable name');
 
@@ -494,12 +494,73 @@ begin
 
   if BodyBlock = nil then Exit;
 
+  { The collection arrives raw (it may name a variable that the loop body
+    rebinds): a range literal iterates without building an array; anything
+    else is evaluated here. A plain value (for example a named argument)
+    is used directly and borrowed. }
+  Container := nil;
+  ContainerOwn := nil;
+  RangeNode := nil;
+  if Args[0] = nil then
+    raise ESardError.Create('for collection is nil');
+  if (Args[0].Kind = vkRawArg) and (Args[0].RawNode <> nil) then
+  begin
+    if Args[0].RawNode.Kind = nkRange then
+      RangeNode := Args[0].RawNode
+    else
+    begin
+      Container := InterpObj.EvalExpression(Args[0].RawNode, Scope);
+      ContainerOwn := Container;
+    end;
+  end
+  else
+    Container := Args[0];
+  if (Container = nil) and (RangeNode = nil) then
+    raise ESardError.Create('for collection is nil');
+
   InterpObj.BreakDepth := InterpObj.BreakDepth + 1;
   LoopDepth := InterpObj.BreakDepth;
   InterpObj.ContinueDepth := InterpObj.ContinueDepth + 1;
   LoopContinueDepth := InterpObj.ContinueDepth;
   try
-    if Container.Kind = vkArray then
+    if RangeNode <> nil then
+    begin
+      LoVal := InterpObj.EvalExpression(RangeNode.Left, Scope);
+      HiVal := InterpObj.EvalExpression(RangeNode.Right, Scope);
+      try
+        if (LoVal.Kind <> vkInteger) or (HiVal.Kind <> vkInteger) then
+          raise ESardError.Create('for range bounds must be integers');
+        LoI := LoVal.IntValue;
+        HiI := HiVal.IntValue;
+      finally
+        LoVal.Release;
+        HiVal.Release;
+      end;
+      NewScopeObj := InterpObj.NewScope(Scope);
+      try
+        Cur := LoI;
+        while Cur <= HiI do
+        begin
+          ElemValue := InterpObj.NewValue;
+          ElemValue.Kind := vkInteger;
+          ElemValue.IntValue := Cur;
+          try
+            NewScopeObj.ClearMembers;
+            NewScopeObj.SetMember(VarName, ElemValue);
+            ExecuteBody(NewScopeObj);
+            if BodyFinished then Break;
+            if InterpObj.ContinueDepth < LoopContinueDepth then
+              InterpObj.ContinueDepth := LoopContinueDepth;
+          finally
+            ElemValue.Release;
+          end;
+          Inc(Cur);
+        end;
+      finally
+        NewScopeObj.Release;
+      end;
+    end
+    else if Container.Kind = vkArray then
     begin
       { Reuse a single iteration scope; clear members between iterations. }
       NewScopeObj := InterpObj.NewScope(Scope);
@@ -556,6 +617,8 @@ begin
     else
       raise ESardError.CreateFmt('for requires an array or string, got %s', [Container.KindName]);
   finally
+    if ContainerOwn <> nil then
+      ContainerOwn.Release;
     if InterpObj.BreakDepth >= LoopDepth then
       InterpObj.BreakDepth := InterpObj.BreakDepth - 1;
     if InterpObj.ContinueDepth >= LoopContinueDepth then
