@@ -1,0 +1,6 @@
+// Benchmark: counted loop with an index variable.
+sum = 0
+loop(1000000, i) {
+    sum = sum + i
+}
+print(sum)

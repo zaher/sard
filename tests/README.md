@@ -71,3 +71,7 @@ Review the updated `.expected` files before committing them.
 
 Keep these scripts deterministic: do not print `now`, `timestamp`, `clock`, or
 anything else that changes between runs.
+
+Performance benchmarks are in [`perf/README.md`](perf/README.md). They are not
+exact-output regression tests and are intentionally skipped by the root test
+runner.

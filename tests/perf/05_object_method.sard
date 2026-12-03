@@ -1,0 +1,15 @@
+// Benchmark: prototype member access and method call.
+counter : {
+    value : integer = 0
+    inc : () {
+        value++
+        = value
+    }
+}
+
+last = 0
+loop(200000) {
+    last = counter.inc()
+}
+print(counter.value)
+print(last)

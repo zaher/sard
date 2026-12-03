@@ -146,8 +146,6 @@ type
     property ParamTypes: TStringList read GetParamTypes;
     constructor Create;
     destructor Destroy; override;
-    class function NewInstance: TObject; override;
-    procedure FreeInstance; override;
     procedure AddRef;
     procedure Release;
     procedure SetParent(P: TSardValue);
@@ -438,29 +436,6 @@ begin
   RawNode := nil;
 end;
 
-var
-  ValuePool: TList = nil;
-  ValuePoolCap: Integer = 32768;
-
-class function TSardValue.NewInstance: TObject;
-begin
-  if (ValuePool <> nil) and (ValuePool.Count > 0) then
-  begin
-    Result := TObject(ValuePool.Items[ValuePool.Count - 1]);
-    ValuePool.Delete(ValuePool.Count - 1);
-  end
-  else
-    Result := inherited NewInstance;
-end;
-
-procedure TSardValue.FreeInstance;
-begin
-  if (ValuePool <> nil) and (ValuePool.Count < ValuePoolCap) then
-    ValuePool.Add(Self)
-  else
-    inherited FreeInstance;
-end;
-
 procedure TSardValue.AddRef;
 begin
   Inc(RefCount);
@@ -726,13 +701,7 @@ begin
   end;
 end;
 
-var
-  InitN: Int64;
-  FinPool: TList;
-
 initialization
-  ValuePool := TList.Create;
-
   ValueTrue := TSardValue.Create;
   ValueTrue.Kind := vkBoolean;
   ValueTrue.BoolValue := True;
@@ -751,15 +720,4 @@ finalization
   FreeAndNil(ValueTrue);
   FreeAndNil(ValueFalse);
   FreeAndNil(ValueNone);
-  if ValuePool <> nil then
-  begin
-    { Pooled instances already ran Destroy when they were released; free their
-      raw memory directly via FreeInstance (nil the global first so the override
-      takes the inherited dealloc path instead of re-pooling). }
-    FinPool := ValuePool;
-    ValuePool := nil;
-    for InitN := 0 to FinPool.Count - 1 do
-      TObject(FinPool[InitN]).FreeInstance;
-    FinPool.Free;
-  end;
 end.

@@ -1,0 +1,8 @@
+// Benchmark: while loop with local integer assignment.
+sum = 0
+i = 0
+while (i < 1000000) {
+    i++
+    sum = sum + i
+}
+print(sum)

@@ -11,6 +11,8 @@ uses
 
 function EvalCall(Runtime: TSardRuntime; Node: TASTNode;
   Scope: TSardValue): TSardValue;
+function InvokeImplicitCall(Runtime: TSardRuntime; Callee: TSardValue;
+  Scope: TSardValue; CallBase: TSardValue): TSardValue;
 function CallUserCallable(Runtime: TSardRuntime; Callable: TSardValue;
   Scope: TSardValue; CallBase: TSardValue; Args: TSardValueArray;
   Blocks: TASTNode): TSardValue;
@@ -61,6 +63,36 @@ var
 
 begin
   Result := nil;
+
+  { A zero-argument call does not need argument or block wrapper arrays. This
+    covers bare break/continue calls and explicit calls such as f(). }
+  if Node.ChildCount = 0 then
+  begin
+    if (Node.Left <> nil) and (Node.Left.Kind = nkMemberAccess) then
+      CallBase := EvalActualValue(Runtime, Node.Left.Left, Scope)
+    else
+      CallBase := nil;
+    try
+      Runtime.NoAutoCall := True;
+      try
+        Callee := Runtime.EvalExpression(Node.Left, Scope);
+      finally
+        Runtime.NoAutoCall := False;
+      end;
+      try
+        if not Callee.Callable then
+          raise ESardError.Create('Object is not callable');
+        Result := InvokeImplicitCall(Runtime, Callee, Scope, CallBase);
+      finally
+        Callee.Release;
+      end;
+    finally
+      if CallBase <> nil then
+        CallBase.Release;
+    end;
+    Exit;
+  end;
+
   BlockCount := 0;
   BlockArr := nil;
   ArgNodeArr := nil;
@@ -164,6 +196,20 @@ begin
     end;
   finally
   end;
+end;
+
+function InvokeImplicitCall(Runtime: TSardRuntime; Callee: TSardValue;
+  Scope: TSardValue; CallBase: TSardValue): TSardValue;
+begin
+  { Executes an already-resolved callable with no arguments and no blocks.
+    Callee is borrowed, like in EvalCall. CallBase is also borrowed and is
+    supplied for member calls so the callee body keeps the receiver parent. }
+  if Assigned(Callee.BuiltinHandler) then
+    Result := Callee.BuiltinHandler(Runtime, Scope, nil, nil)
+  else
+    Result := CallUserCallable(Runtime, Callee, Scope, CallBase, nil, nil);
+  if Result = nil then
+    Result := Runtime.NewValue;
 end;
 
 function CallUserCallable(Runtime: TSardRuntime; Callable: TSardValue;

@@ -606,6 +606,7 @@ print(sum);  // 150
 - UTF-8 source encoding throughout
 - Case-insensitive identifiers
 - **Pascal-only runtime**: the implementation lives in `pas/` (FPC, Delphi-compatible). `antlr4/Sard.g4` is a reference grammar only; generated Java is not part of the runtime or build, and Sard has no Java/ANTLR dependency.
+- The runtime performance plan is in [`roadmap/README.md`](roadmap/README.md); interpreter module layout is in [`doc/interpreter-modules.md`](doc/interpreter-modules.md).
 
 ---
 

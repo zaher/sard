@@ -37,7 +37,7 @@ var
   I: Integer;
   StartBreakDepth: Integer;
   StartContinueDepth: Integer;
-  CallNode: TASTNode;
+  Called: TSardValue;
 begin
   Result := nil;
   Runtime.HasReturn := False;
@@ -52,15 +52,9 @@ begin
       object is invoked with no arguments (Grammar.md §4.7). }
     if (Node.Children[I].Kind = nkIdentifier) and (Result <> nil) and Result.Callable then
     begin
+      Called := InvokeImplicitCall(Runtime, Result, Scope, nil);
       Result.Release;
-      CallNode := TASTNode.Create(nkCall, '', 0, 0);
-      try
-        CallNode.Left := Node.Children[I]; { borrow the original AST node }
-        Result := SardCalls.EvalCall(Runtime, CallNode, Scope);
-      finally
-        CallNode.Left := nil; { detach so freeing the synthetic node does not free the AST child }
-        CallNode.Free;
-      end;
+      Result := Called;
     end;
     if Runtime.HasReturn then Break;
     if Runtime.HasExit then Break;
@@ -183,7 +177,7 @@ var
   Obj: TSardValue;
   Owner: TSardValue;
   RootMem: TSardValue;
-  CallNode: TASTNode;
+  Called: TSardValue;
 begin
   Obj := Runtime.FindVariable(Scope, Node.Name, Owner);
   if Obj = nil then
@@ -206,15 +200,9 @@ begin
   { Parameterless callables can be invoked without parentheses, like in Pascal. }
   if (not Runtime.NoAutoCall) and Result.Callable and (Result.Params.Count = 0) then
   begin
+    Called := InvokeImplicitCall(Runtime, Result, Scope, nil);
     Result.Release;
-    CallNode := TASTNode.Create(nkCall, '', Node.TokenLine, Node.TokenCol);
-    try
-      CallNode.Left := Node;
-      Result := SardCalls.EvalCall(Runtime, CallNode, Scope);
-    finally
-      CallNode.Left := nil;
-      CallNode.Free;
-    end;
+    Result := Called;
   end;
 end;
 

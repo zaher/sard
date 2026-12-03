@@ -1,0 +1,9 @@
+// Benchmark: string iteration and character assignment.
+text = "abcdefghijklmnopqrstuvwxyz"
+count = 0
+loop(10000) {
+    for(text, c) {
+        count++
+    }
+}
+print(count)

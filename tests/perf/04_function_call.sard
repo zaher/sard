@@ -1,0 +1,10 @@
+// Benchmark: user-defined function calls.
+add_one:(n) {
+    = n + 1
+}
+
+sum = 0
+loop(200000, i) {
+    sum = add_one(i)
+}
+print(sum)

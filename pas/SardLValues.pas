@@ -33,7 +33,7 @@ function EvalAssign(Runtime: TSardRuntime; Node: TASTNode;
 implementation
 
 uses
-  SysUtils, SardOperators;
+  SysUtils, SardOperators, SardCalls;
 
 function EvalMemberAccess(Runtime: TSardRuntime; Node: TASTNode;
   Scope: TSardValue; ForCall: Boolean): TSardValue;
@@ -42,7 +42,6 @@ var
   MemberName: string;
   Found: Boolean;
   Curr: TSardValue;
-  CallNode: TASTNode;
   SavedNoAutoCall: Boolean;
 begin
   Member := Default(TSardValue);
@@ -81,20 +80,15 @@ begin
     end
     else
     begin
-      Result := Member.Clone(False);
-      Result.SetParent(Base);
       { Parameterless methods can be invoked without parentheses. }
-      if (not Runtime.NoAutoCall) and Result.Callable and (Result.Params.Count = 0) then
+      if (not Runtime.NoAutoCall) and Member.Callable and (Member.Params.Count = 0) then
       begin
-        Result.Release;
-        CallNode := TASTNode.Create(nkCall, '', Node.TokenLine, Node.TokenCol);
-        try
-          CallNode.Left := Node;
-          Result := Runtime.EvalCall(CallNode, Scope);
-        finally
-          CallNode.Left := nil;
-          CallNode.Free;
-        end;
+        Result := InvokeImplicitCall(Runtime, Member, Scope, Base);
+      end
+      else
+      begin
+        Result := Member.Clone(False);
+        Result.SetParent(Base);
       end;
     end;
   finally

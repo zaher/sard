@@ -1,0 +1,7 @@
+// Benchmark: array value-semantics append (array + [item]).
+arr = []
+loop(2000, i) {
+    arr = arr + [i]
+}
+print(len(arr))
+print(arr[1999])

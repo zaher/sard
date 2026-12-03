@@ -1,0 +1,8 @@
+// Benchmark: nested loops.
+sum = 0
+loop(1000, i) {
+    loop(1000, j) {
+        sum += j
+    }
+}
+print(sum)

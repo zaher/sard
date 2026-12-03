@@ -1,0 +1,13 @@
+// Benchmark: branches, continue, and integer operations.
+sum = 0
+loop(1000000, i) {
+    if (i mod 3 = 0) {
+        continue
+    }
+    if (i mod 7 = 0) {
+        sum += 2
+    } else {
+        sum++
+    }
+}
+print(sum)

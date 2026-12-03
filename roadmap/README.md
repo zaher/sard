@@ -217,3 +217,17 @@ Work in this order:
 
 Each phase should keep the existing regression suite green and should leave
 Sard's dynamic object/callable model intact.
+
+## Current status
+
+- Phase 1 is complete. The deterministic benchmarks and runner live in
+  `tests/perf/`.
+- Phase 2 has started:
+  - bare and parameterless calls no longer build synthetic `nkCall` AST nodes;
+  - zero-argument `EvalCall` sites skip argument and block wrapper arrays;
+  - the global `TSardValue` object pool has been removed.
+- The benchmark baseline was recorded after removing the pool. Pool removal made
+  the current scalar-object model slightly slower (roughly 5-15% on the loop and
+  branch benchmarks), which is the expected tradeoff for keeping lifetime
+  behavior simple. Later phases should recover that cost by eliminating most
+  scalar value allocations rather than reintroducing object pooling.
