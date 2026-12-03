@@ -340,6 +340,22 @@ print(add(1, 2));      // 3
 print(add(1, 2, 3));   // 6
 ```
 
+### Namespaces
+`namespace` creates an object holding grouped members; `extend` adds more
+later (including overloads). Reach members by qualified name:
+
+```sard
+namespace math {
+    pi : number = 3.14
+    double : (x) { = x * 2 }
+}
+extend math {
+    triple : (x) { = x * 3 }
+}
+print(math.double(21));    // 42
+print(math.triple(21));    // 63
+```
+
 ### Chained Comparisons (Python-style)
 ```sard
 if (0 <= x < 100) {     // Equivalent to (0 <= x) and (x < 100)

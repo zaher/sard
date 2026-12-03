@@ -260,8 +260,9 @@ named-block         := identifier argument-list? block
                        | "else" "if" argument-list block
                        | "else" block
                        (* CONSTRAINT: a named block may only follow an
-                          argument-list, an anonymous block, or another
-                          named block — enforced by the parser.
+                          argument-list, an anonymous block, another
+                          named block, or a bare callee
+                          expression — enforced by the parser.
                           Newlines are ignored around the keyword and
                           between the keyword and its "{". *)
 

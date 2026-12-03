@@ -810,6 +810,7 @@ A callable is only auto-invoked when it is used as a value. When it appears as t
   - An argument list: `if (cond) { ... } else { ... }`
   - An anonymous block (which follows an argument list): `if (cond) { ... } else { ... }`
   - Another named block (chaining)
+  - A bare callee expression as the first postfix link — `namespace utils { ... }`, `extend utils { ... }` (the namespace builtins, section 6.1); the block must open on the same line as the name
 - Newlines are ignored around named block keywords: they may appear before the keyword (after the previous block's `}`) and between the keyword and its opening `{`.
 
 **`else if` Chains:**
@@ -1480,7 +1481,6 @@ show("hi")             // text sard
 ---
 
 ## 6. Program Structure
-
 ```
 program              := statement*
 ```
@@ -1497,6 +1497,43 @@ print(x);
 // Top-level return value (program result)
 = x * 2;
 ```
+
+### 6.1 Namespaces and Extend
+
+A namespace is an ordinary object that groups related members under a
+qualified name. Two built-in callables create and grow them, written with
+the named-block syntax (`keyword Name block`):
+
+```sard
+namespace math {
+    pi : number = 3.14
+    double : (x) { = x * 2 }
+    area : (r) { = pi * double(r) }   // members call each other by short name
+}
+print(math.double(21))    // 42
+print(math.area(2))       // 12.56
+
+extend math {
+    triple : (x) { = x * 3 }
+}
+print(math.triple(3))     // 9
+```
+
+- `namespace Name { ... }` — if `Name` does not exist locally (or holds a
+  non-object), creates a new object bound to `Name` in the current scope;
+  if it already holds an object, the block **merges** into it.
+- `extend Name { ... }` — the namespace must already exist (looked up up
+  the scope chain, then the root); extending a non-object raises an error.
+  Extending merges members into the existing object; redeclaring a callable
+  with parameters through `extend` adds an overload (section 5.7) rather
+  than replacing it.
+- Members are reached with qualified access (`math.double(...)`), and
+  callables invoked through the namespace resolve their siblings by short
+  name.
+- The name may also be given as a string argument: `extend("math") { ... }`
+  (a dynamic name), though the named-block form is idiomatic.
+- `namespace` and `extend` are ordinary built-in objects, not reserved
+  words; they can be shadowed like any other name.
 
 ---
 
@@ -1703,6 +1740,8 @@ The following are callable objects provided by the runtime:
 | `timestamp` | Returns the current Unix timestamp as an `integer` |
 | `sleep` | Pauses execution for the specified number of milliseconds |
 | `clock` | Returns the system tick count as an `integer` |
+| `namespace` | Creates/merges a namespace object from a named block (section 6.1) |
+| `extend` | Merges a named block's members into an existing namespace object (section 6.1) |
 
 **Note on `else`**: `else` serves a dual role. Syntactically, `else { ... }` is parsed as a **named block** that is passed by name to the preceding callable (e.g., `if`, `while`). At the same time, `else` exists as a built-in callable object in the root scope, which is the default handler that `if` and `while` delegate to when evaluating the alternate branch. Overriding the `else` object changes the behavior of `else` blocks across all constructs.
 

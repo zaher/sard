@@ -1,0 +1,39 @@
+// Namespaces: namespace / extend.
+namespace math {
+    pi : number = 3.14
+    double : (x) { = x * 2 }
+    area : (r) { = pi * double(r) }
+}
+print(math.double(21))      // 42
+print(math.area(2))         // 12.56
+
+// extend grows an existing namespace
+extend math {
+    triple : (x) { = x * 3 }
+}
+print(math.triple(3))       // 9
+
+// extend can add an overload to an existing callable
+extend math {
+    double : (x, y) { = x + y }
+}
+print(math.double(2))       // 4  (1-arity call picks the original)
+print(math.double(2, 5))    // 7  (2-arity call picks the extension)
+
+// reopening with namespace merges (same as extend)
+namespace math {
+    square : (x) { = x * x }
+}
+print(math.square(4))       // 16
+
+// data members and qualified access
+namespace colors {
+    red : string = "#ff0000"
+}
+print(colors.red)
+
+// dynamic name via string argument
+extend("math") {
+    half : (x) { = x / 2 }
+}
+print(math.half(9))         // 4.5

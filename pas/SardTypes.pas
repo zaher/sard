@@ -190,6 +190,8 @@ type
   end;
 
 function TryHexToLongWord(const S: string; out Value: LongWord): Boolean;
+procedure MergeMemberOrOverload(Dest: TSardValue; const Name: string;
+  Value: TSardValue);
 function IsSpaceChar(C: Char): Boolean;
 function KindToString(K: TTokenKind): string;
 procedure DumpAST(Node: TASTNode; Indent: Integer);
@@ -631,6 +633,38 @@ begin
     end;
   Members.AddOrSetValue(Name, Value);
   if Value <> nil then Value.AddRef;
+end;
+
+{ Store an owned Value under Name in Dest. When both the existing local
+  member and Value are user callables with parameters, the old one is kept
+  as an overload candidate of the new one (newest declaration first). }
+procedure MergeMemberOrOverload(Dest: TSardValue; const Name: string;
+  Value: TSardValue);
+var
+  Old: TSardValue;
+  K: Integer;
+begin
+  if (Dest <> nil) and (Value <> nil) and Value.Callable and
+     (Value.Body <> nil) and (not Assigned(Value.BuiltinHandler)) and
+     (Value.Params.Count > 0) then
+  begin
+    Old := nil;
+    if Dest.TryGetLocalMember(Name, Old) and
+       (Old <> nil) and Old.Callable and (Old.Body <> nil) and
+       (not Assigned(Old.BuiltinHandler)) and (Old.Params.Count > 0) then
+    begin
+      SetLength(Value.Overloads, Length(Old.Overloads) + 1);
+      Value.Overloads[0] := Old;
+      Old.AddRef;
+      for K := 0 to High(Old.Overloads) do
+      begin
+        Value.Overloads[K + 1] := Old.Overloads[K];
+        if Old.Overloads[K] <> nil then Old.Overloads[K].AddRef;
+      end;
+    end;
+  end;
+  Dest.SetMember(Name, Value);
+  Value.Release;
 end;
 
 procedure TSardValue.ClearMembers;

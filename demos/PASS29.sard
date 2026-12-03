@@ -1,0 +1,12 @@
+// Namespaces
+namespace greeter {
+    hello : (name) { = "Hello, " + name }
+    french : () { = "Bonjour" }
+}
+print(greeter.hello("Zed"))     // Hello, Zed
+print(greeter.french())         // Bonjour
+
+extend greeter {
+    spanish : () { = "Hola" }
+}
+print(greeter.spanish())        // Hola

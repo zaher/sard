@@ -26,6 +26,8 @@ function BuiltInNow(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; B
 function BuiltInTimestamp(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
 function BuiltInSleep(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
 function BuiltInClock(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
+function BuiltInNamespace(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
+function BuiltInExtend(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
 
 implementation
 function BuiltInPrint(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
@@ -661,6 +663,103 @@ begin
   Result := InterpObj.NewValue;
   Result.Kind := vkInteger;
   Result.IntValue := Int64(GetTickCount64);
+end;
+
+{ Shared implementation of `namespace Name ...` and `extend Name ...` block
+  builtins. The name comes from the named block (or from a string argument).
+  The block body is executed in a fresh scope; its members are merged into
+  the target object. namespace creates the object if needed and binds the
+  name; extend requires an existing object. }
+function RunNamespaceBlock(Interp: TObject; Scope: TSardValue;
+  Args: TSardValueArray; Blocks: TASTNode; IsExtend: Boolean): TSardValue;
+var
+  InterpObj: TSardRuntime;
+  BlockNode: TASTNode;
+  KindName, Name: string;
+  Target, Existing, ExecScope, Ret: TSardValue;
+  Pair: TSardValuePair;
+  SavedReturn: TSardValue;
+  SavedHasReturn: Boolean;
+  Fresh: Boolean;
+begin
+  InterpObj := TSardRuntime(Interp);
+  if IsExtend then
+    KindName := 'extend'
+  else
+    KindName := 'namespace';
+  if (Blocks = nil) or (Blocks.ChildCount <> 1) then
+    raise ESardError.CreateFmt('%s requires exactly one block', [KindName]);
+  BlockNode := Blocks.Children[0];
+  Name := BlockNode.Name;
+  if (Name = '') and (Length(Args) > 0) and (Args[0] <> nil) then
+    Name := Args[0].AsString;
+  if Name = '' then
+    raise ESardError.CreateFmt('%s requires a name', [KindName]);
+
+  Fresh := False;
+  Target := nil;
+  if IsExtend then
+  begin
+    Target := Scope.GetMember(Name);
+    if Target = nil then
+      Target := InterpObj.Root.GetMember(Name);
+    if Target = nil then
+      raise ESardError.CreateFmt('Undefined namespace: %s', [Name]);
+    if Target.Kind <> vkObject then
+      raise ESardError.CreateFmt('Cannot extend non-object: %s', [Name]);
+  end
+  else
+  begin
+    Existing := nil;
+    if Scope.TryGetLocalMember(Name, Existing) and (Existing <> nil) and
+       (Existing.Kind = vkObject) then
+      Target := Existing
+    else
+    begin
+      Target := InterpObj.NewValue;
+      Target.Kind := vkObject;
+      Target.Callable := True;
+      Target.Parent := Scope;
+      Fresh := True;
+    end;
+  end;
+
+  ExecScope := InterpObj.NewScope(Scope);
+  SavedReturn := InterpObj.ReturnValue;
+  SavedHasReturn := InterpObj.HasReturn;
+  InterpObj.ReturnValue := nil;
+  InterpObj.HasReturn := False;
+  try
+    Ret := InterpObj.EvalStatements(BlockNode, ExecScope);
+    if Ret <> nil then
+      Ret.Release;
+    for Pair in ExecScope.Members do
+      if Pair.Value <> nil then
+        MergeMemberOrOverload(Target, Pair.Key, Pair.Value.Clone(False));
+  finally
+    ExecScope.Release;
+    if InterpObj.ReturnValue <> nil then
+      InterpObj.ReturnValue.Release;
+    InterpObj.ReturnValue := SavedReturn;
+    InterpObj.HasReturn := SavedHasReturn;
+  end;
+
+  if Fresh then
+  begin
+    Scope.SetMember(Name, Target);
+    Target.Release;
+  end;
+  Result := NullValue;
+end;
+
+function BuiltInNamespace(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
+begin
+  Result := RunNamespaceBlock(Interp, Scope, Args, Blocks, False);
+end;
+
+function BuiltInExtend(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
+begin
+  Result := RunNamespaceBlock(Interp, Scope, Args, Blocks, True);
 end;
 
 end.

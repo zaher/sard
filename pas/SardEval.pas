@@ -516,31 +516,10 @@ begin
         end;
       end;
 
-      { Overloaded parameter lists: redeclaring a user callable with
-        parameters in the same scope chains the previous definition as an
-        overload candidate instead of dropping it. The new definition is
-        the representative (candidates are searched newest-first), so a
-        same-signature redefinition still replaces the effective target. }
-      if Callable.Params.Count > 0 then
-      begin
-        Old := nil;
-        if Scope.TryGetLocalMember(Node.Name, Old) and
-           (Old <> nil) and Old.Callable and (Old.Body <> nil) and
-           (not Assigned(Old.BuiltinHandler)) and (Old.Params.Count > 0) then
-        begin
-          SetLength(Callable.Overloads, Length(Old.Overloads) + 1);
-          Callable.Overloads[0] := Old;
-          Old.AddRef;
-          for I := 0 to High(Old.Overloads) do
-          begin
-            Callable.Overloads[I + 1] := Old.Overloads[I];
-            if Old.Overloads[I] <> nil then Old.Overloads[I].AddRef;
-          end;
-        end;
-      end;
-
-      Scope.SetMember(Node.Name, Callable);
-      Callable.Release;
+      { Overloaded parameter lists: MergeMemberOrOverload chains the
+        previous same-scope user callable as an overload candidate of the
+        new one; the new definition is the representative. }
+      MergeMemberOrOverload(Scope, Node.Name, Callable);
       Result := Runtime.NewValue;
       Exit;
     end;

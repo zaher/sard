@@ -906,14 +906,27 @@ var
   Saved: TToken;
 
   function IsContinuation(CurrNode: TASTNode): Boolean;
+  var
+    NK: TToken;
   begin
     Result := (FCurrent.Kind = tkLBracket) or (FCurrent.Kind = tkLParen) or
               (FCurrent.Kind = tkLBrace) or (FCurrent.Kind = tkIncrement) or
               (FCurrent.Kind = tkDecrement) or (FCurrent.Kind = tkPercent) or
               (FCurrent.Kind = tkDot);
-    if (not Result) and (FCurrent.Kind = tkIdentifier) and (CurrNode.Kind = nkCall) and
-       (LowerCase(FCurrent.Text) = 'else') then
-      Result := True;
+    if (not Result) and (FCurrent.Kind = tkIdentifier) then
+    begin
+      if (CurrNode.Kind = nkCall) and (LowerCase(FCurrent.Text) = 'else') then
+        Result := True
+      else
+      begin
+        { A named block as the first postfix link (e.g. `namespace utils {`
+          or `extend utils {`): an identifier directly followed by a block
+          is a named-block call. }
+        NK := Peek;
+        if NK.Kind = tkLBrace then
+          Result := True;
+      end;
+    end;
   end;
 
 begin

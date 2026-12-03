@@ -1,0 +1,5 @@
+// Extending an unknown namespace
+// ERROR: nowhere_ns was never declared with namespace
+extend nowhere_ns {
+    x = 1
+}

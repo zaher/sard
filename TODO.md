@@ -21,10 +21,10 @@
 * Constructors/destructors/`this`: `ctor` runs on `~`/`~~` (receiver = instance), `dtor` runs when an instance's refcount hits zero (errors suppressed, not at shutdown; callables never trigger it); `this` bound to the receiver in member calls. Fixed `@` assignment to actually share (docs already promised it), assignment moves uniquely-owned temporaries instead of deep-copying, and `~~`/copies keep the prototype as parent for name resolution. See test_ctor_dtor / PASS26 / ERR15.
 * Named params: `f(b: 2, a: 1)` fills parameters by name (positional first, no duplicates/unknown names, open param not nameable, builtins reject). See test_named_params / PASS27 / ERR16.
 * Overloaded params: redeclaring `f : (params) {...}` in the same scope chains the previous user callable as an overload candidate; call dispatch scores exact arity / defaults-tolerant arity / open-parameter fits, +1 per positional parameter-type match, newest wins ties (same-signature redefinition still replaces). Objects and builtins are not chainable. See test_overloads / PASS28 / ERR17.
+* Namespace + extend namespace: `namespace Name { ... }` creates/merges a namespace object; `extend Name { ... }` merges into an existing one (unknown name or non-object errors; `extend("Name") { }` also works). Members qualify (`Name.member`), siblings resolve by short name, and extending a callable adds an overload. Parser: a named block may now be the first postfix link (`ident { ... }` after a bare callee). See test_namespace / PASS29 / ERR18.
 * Graph rebuilt after `.graphifyignore` exclusions
 * Interpreter split complete: see `doc/interpreter-modules.md`.
 
 ## TODO
 
-* Namespace, extend namespace
 * Inherited object/extend

@@ -95,6 +95,8 @@ begin
   RegisterBuiltin('timestamp', @BuiltInTimestamp);
   RegisterBuiltin('sleep',     @BuiltInSleep);
   RegisterBuiltin('clock',     @BuiltInClock);
+  RegisterBuiltin('namespace', @BuiltInNamespace);
+  RegisterBuiltin('extend',    @BuiltInExtend);
 
   { Object destructors: Release calls SardDtorHook while this thread has a
     live interpreter (cleared in Destroy, so shutdown does not run dtors). }
