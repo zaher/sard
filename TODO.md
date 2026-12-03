@@ -27,5 +27,5 @@
 *
 * Continue (while, for, loop)
 
-* Rebuild graph after `.graphifyignore` exclusions; verify generated ANTLR and backup hubs are gone.
-* Continue interpreter split: Phase 6 wrapper cleanup and graph rebuild (see `doc/interpreter-modules.md`).
+* Graph rebuilt after `.graphifyignore` exclusions; generated ANTLR and backup hubs are gone.
+* Interpreter split complete: see `doc/interpreter-modules.md`.

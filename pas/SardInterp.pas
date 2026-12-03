@@ -21,19 +21,6 @@ type
     FExitValue: TSardValue;
     FHasExit: Boolean;
     FNoAutoCall: Boolean;
-    function EvalLValue(Node: TASTNode; Scope: TSardValue; out Owner: TSardValue; out Name: string; out Index: Integer; out IsIndexed: Boolean; out OwnerOwned: Boolean; out Existing: TSardValue): Boolean;
-    function EvalMemberAccess(Node: TASTNode; Scope: TSardValue; ForCall: Boolean): TSardValue;
-    function EvalActualValue(Node: TASTNode; Scope: TSardValue): TSardValue;
-    function EvalIndexAccess(Node: TASTNode; Scope: TSardValue; ForAssign: Boolean): TSardValue;
-    function EvalObjectNew(Node: TASTNode; Scope: TSardValue): TSardValue;
-    function EvalObjectCopy(Node: TASTNode; Scope: TSardValue): TSardValue;
-    function EvalReference(Node: TASTNode; Scope: TSardValue): TSardValue;
-    function ApplyOperator(const Op: string; Left, Right: TSardValue): TSardValue;
-    function ApplyUnary(const Op: string; Operand: TSardValue): TSardValue;
-    function ObjectsEqual(A, B: TSardValue): Boolean;
-    function CompareValues(A, B: TSardValue): Integer;
-    function GetArrayElement(Arr: TSardValue; Index: Integer): TSardValue;
-    procedure SetArrayElement(Arr: TSardValue; Index: Integer; Value: TSardValue);
   public
     constructor Create;
     destructor Destroy; override;
@@ -70,8 +57,6 @@ type
     function GetHasExit: Boolean; override;
     procedure SetHasExit(Value: Boolean); override;
   end;
-
-function IsImmutableKind(K: TValueKind): Boolean; inline;
 
 implementation
 
@@ -284,176 +269,14 @@ begin
   Result := SardEval.EvalStatements(Self, Node, Scope);
 end;
 
-function TInterpreter.EvalMemberAccess(Node: TASTNode; Scope: TSardValue; ForCall: Boolean): TSardValue;
-begin
-  Result := SardLValues.EvalMemberAccess(Self, Node, Scope, ForCall);
-end;
-
-function TInterpreter.EvalActualValue(Node: TASTNode; Scope: TSardValue): TSardValue;
-begin
-  Result := SardLValues.EvalActualValue(Self, Node, Scope);
-end;
-
-function TInterpreter.EvalIndexAccess(Node: TASTNode; Scope: TSardValue; ForAssign: Boolean): TSardValue;
-begin
-  Result := SardLValues.EvalIndexAccess(Self, Node, Scope, ForAssign);
-end;
-
 function TInterpreter.EvalCall(Node: TASTNode; Scope: TSardValue): TSardValue;
 begin
   Result := SardCalls.EvalCall(Self, Node, Scope);
 end;
 
 function TInterpreter.EvalAssign(Node: TASTNode; Scope: TSardValue): TSardValue;
-var
-  Owner: TSardValue;
-  Name: string;
-  Index: Integer;
-  IsIndexed: Boolean;
-  OwnerOwned: Boolean;
-  Existing: TSardValue;
-  Value, Coerced: TSardValue;
-  TargetType: string;
-  Arr: TSardValue;
-  CloneValue: TSardValue;
-  AccountantOp: string;
-  PercentNode: TASTNode;
-  LeftExpr: TASTNode;
-  AccountantNode: TASTNode;
-  AccountantMul: TASTNode;
-  AccountantDiv: TASTNode;
-  AccountantOne: TASTNode;
-
-  function IsAccountantPattern(N: TASTNode; out Op: string; out PercentChild: TASTNode; out LeftSide: TASTNode): Boolean;
-  begin
-    Result := False;
-    Op := '';
-    PercentChild := nil;
-    LeftSide := nil;
-    if N = nil then Exit;
-    if (N.Kind <> nkBinary) then Exit;
-    if (N.Op <> '+') and (N.Op <> '-') then Exit;
-    if N.Right = nil then Exit;
-    if N.Right.Kind <> nkPostfixIncDec then Exit;
-    if N.Right.Op <> '%' then Exit;
-    Op := N.Op;
-    PercentChild := N.Right;
-    LeftSide := N.Left;
-    Result := True;
-  end;
-
 begin
-  if not EvalLValue(Node.Left, Scope, Owner, Name, Index, IsIndexed, OwnerOwned, Existing) then
-    raise ESardError.Create('Invalid assignment target');
-
-  { Accountant calculator mode at top level: check RHS pattern }
-  AccountantOp := '';
-  PercentNode := nil;
-  LeftExpr := nil;
-  if IsAccountantPattern(Node.Right, AccountantOp, PercentNode, LeftExpr) then
-  begin
-    { Transform: Left +/- Right% => Left + Left * (Right/100) }
-    AccountantMul := TASTNode.Create(nkBinary, '', 0, 0);
-    AccountantMul.Op := '*';
-    AccountantMul.Left := LeftExpr.DeepClone;
-    AccountantDiv := TASTNode.Create(nkBinary, '', 0, 0);
-    AccountantDiv.Op := '/';
-    AccountantDiv.Left := PercentNode.Left.DeepClone;
-    AccountantOne := TASTNode.Create(nkLiteral, '', 0, 0);
-    AccountantOne.IntValue := 100;
-    AccountantDiv.Right := AccountantOne;
-    AccountantMul.Right := AccountantDiv;
-    AccountantNode := TASTNode.Create(nkBinary, '', 0, 0);
-    AccountantNode.Op := AccountantOp;
-    AccountantNode.Left := LeftExpr.DeepClone;
-    AccountantNode.Right := AccountantMul;
-    try
-      Value := EvalExpression(AccountantNode, Scope);
-    finally
-      AccountantNode.Free;
-    end;
-  end
-  else
-    Value := EvalExpression(Node.Right, Scope);
-
-  try
-    if IsIndexed then
-    begin
-      Arr := Owner;
-      if Arr.Kind <> vkArray then
-        raise ESardError.Create('Cannot assign to index of non-array');
-      SetArrayElement(Arr, Index, Value);
-      Result := Value;
-      Result.AddRef;
-    end
-    else
-    begin
-      { Coerce to declared type if the existing variable has one }
-      if (Existing <> nil) and (Existing.DeclaredType <> '') then
-      begin
-        TargetType := Existing.DeclaredType;
-        Coerced := CoerceValue(Value, TargetType);
-        Value.Release;
-        Value := Coerced;
-      end;
-
-      { Store value. }
-      if IsImmutableKind(Value.Kind) then
-      begin
-        if Owner = nil then
-          Scope.SetMember(Name, Value)
-        else
-          Owner.SetMember(Name, Value);
-      end
-      else
-      begin
-        CloneValue := Value.Clone(True);
-        if Owner = nil then
-          Scope.SetMember(Name, CloneValue)
-        else
-          Owner.SetMember(Name, CloneValue);
-        CloneValue.Release;
-      end;
-
-      Result := Value;
-      Result.AddRef;
-    end;
-  finally
-    if OwnerOwned then
-      Owner.Release;
-    if Value <> nil then
-      Value.Release;
-  end;
-end;
-
-function TInterpreter.EvalObjectNew(Node: TASTNode; Scope: TSardValue): TSardValue;
-begin
-  Result := SardCalls.EvalObjectNew(Self, Node, Scope);
-end;
-
-function TInterpreter.EvalObjectCopy(Node: TASTNode; Scope: TSardValue): TSardValue;
-begin
-  Result := SardCalls.EvalObjectCopy(Self, Node, Scope);
-end;
-
-function TInterpreter.EvalReference(Node: TASTNode; Scope: TSardValue): TSardValue;
-begin
-  Result := SardCalls.EvalReference(Self, Node, Scope);
-end;
-
-function TInterpreter.EvalLValue(Node: TASTNode; Scope: TSardValue; out Owner: TSardValue; out Name: string; out Index: Integer; out IsIndexed: Boolean; out OwnerOwned: Boolean; out Existing: TSardValue): Boolean;
-begin
-  Result := SardLValues.EvalLValue(Self, Node, Scope, Owner, Name, Index, IsIndexed, OwnerOwned, Existing);
-end;
-
-function TInterpreter.ApplyOperator(const Op: string; Left, Right: TSardValue): TSardValue;
-begin
-  Result := SardOperators.ApplyOperator(Op, Left, Right);
-end;
-
-function TInterpreter.ApplyUnary(const Op: string; Operand: TSardValue): TSardValue;
-begin
-  Result := SardOperators.ApplyUnary(Op, Operand);
+  Result := SardLValues.EvalAssign(Self, Node, Scope);
 end;
 
 function TInterpreter.CoerceValue(Value: TSardValue; const TargetType: string): TSardValue;
@@ -464,31 +287,6 @@ end;
 function TInterpreter.IsTruthy(Value: TSardValue): Boolean;
 begin
   Result := SardOperators.IsTruthy(Value);
-end;
-
-function TInterpreter.ObjectsEqual(A, B: TSardValue): Boolean;
-begin
-  Result := SardOperators.ObjectsEqual(A, B);
-end;
-
-function TInterpreter.CompareValues(A, B: TSardValue): Integer;
-begin
-  Result := SardOperators.CompareValues(A, B);
-end;
-
-function IsImmutableKind(K: TValueKind): Boolean; inline;
-begin
-  Result := SardOperators.IsImmutableKind(K);
-end;
-
-function TInterpreter.GetArrayElement(Arr: TSardValue; Index: Integer): TSardValue;
-begin
-  Result := SardLValues.GetArrayElement(Arr, Index);
-end;
-
-procedure TInterpreter.SetArrayElement(Arr: TSardValue; Index: Integer; Value: TSardValue);
-begin
-  SardLValues.SetArrayElement(Arr, Index, Value);
 end;
 
 end.

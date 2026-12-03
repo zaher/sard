@@ -35,10 +35,10 @@ changing Sard's observable behavior.
 | `SardRuntimeAPI.pas` | Narrow abstract runtime class of interpreter services used by modules | `SardTypes` |
 | `SardOperators.pas` | Binary/unary operators, coercion, comparison, truthiness, immutable-kind helper | `SardTypes` |
 | `SardBuiltins.pas` | `print`, `if`, `while`, `loop`, `for`, `break`, `exit`, `len`, `now`, `timestamp`, `sleep`, `clock` | `SardTypes`, `SardOperators`, `SardRuntimeAPI` |
-| `SardLValues.pas` | Lvalue resolution, member/index access, array element helpers | `SardTypes`, `SardOperators`, `SardRuntimeAPI` |
+| `SardLValues.pas` | Lvalue resolution, member/index access, array element and assignment helpers | `SardTypes`, `SardOperators`, `SardRuntimeAPI` |
 | `SardCalls.pas` | Callable invocation, closures, object construction/copy, references | `SardTypes`, `SardOperators`, `SardRuntimeAPI`, `SardLValues` |
 | `SardEval.pas` | Node dispatch, literals, identifiers, arrays, expression glue | `SardTypes`, `SardOperators`, `SardRuntimeAPI`, `SardLValues`, `SardCalls` |
-| `SardInterp.pas` | `TInterpreter` state, public API, registration, assignment, orchestration | all units above |
+| `SardInterp.pas` | `TInterpreter` state, public API, registration, orchestration | all units above |
 
 `SardInterp.pas` should become the composition root, not the implementation of
 every feature. A reasonable target is 500-700 lines.
@@ -187,15 +187,21 @@ Move AST dispatch into `SardEval.pas`:
 - `EvalStatements`
 
 `SardInterp.pas` keeps `Execute`, `ExecuteBlock`, `EvalExpression`, public
-services, and built-in registration. `EvalAssign` also remains there for now and
-is exposed through `TSardRuntime.EvalAssign` so node dispatch can reach it.
+services, and built-in registration. `EvalAssign` is exposed through
+`TSardRuntime.EvalAssign`; Phase 6 later moved its implementation to
+`SardLValues.pas`.
 
 ### Phase 6 - Cleanup
 
 1. Shrink `SardInterp.pas` to orchestration and state.
 2. Remove temporary thin wrappers that no longer earn their keep.
-3. Re-run the full FPC build and regression scripts.
-4. Rebuild the graph and confirm the module structure is visible.
+3. Move `EvalAssign` to `SardLValues.pas` so the composition root has no AST
+   evaluator bodies.
+4. Re-run the full FPC build and regression scripts.
+5. Rebuild the graph and confirm the module structure is visible.
+
+`TInterpreter` now retains only runtime state, built-in registration, scope
+lookup, and the small `TSardRuntime` overrides required by the extracted units.
 
 ## Progress
 
@@ -217,7 +223,22 @@ is exposed through `TSardRuntime.EvalAssign` so node dispatch can reach it.
   increment/decrement, arrays, declarations, return, casts, and statement lists
   moved to `SardEval.pas`; `TSardRuntime` exposes `EvalAssign`; FPC build and all
   regression tests green.
-- Phase 6 - next: remove dead `TInterpreter` wrappers and rebuild the graph.
+- Phase 6 - complete: moved assignment evaluation to `SardLValues.pas`, removed
+  the remaining temporary `TInterpreter` wrappers and its standalone
+  `IsImmutableKind` export, and rebuilt the graph. `SardInterp.pas` is now the
+  292-line composition root; FPC build and all regression tests green.
+
+## Current module sizes
+
+| Unit | Lines |
+|---|---:|
+| `SardInterp.pas` | 292 |
+| `SardRuntimeAPI.pas` | 54 |
+| `SardOperators.pas` | 373 |
+| `SardLValues.pas` | 480 |
+| `SardCalls.pas` | 431 |
+| `SardEval.pas` | 593 |
+| `SardBuiltins.pas` | 627 |
 
 ## Risks and guards
 
