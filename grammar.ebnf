@@ -61,7 +61,13 @@ hex-literal         := "0x" hex-digit ("_"? hex-digit)*
 
 string-literal      := '"' <any characters except '"'>* '"'
                        | "'" <any characters except "'">* "'"
-                       (* strings may span multiple lines *)
+                       (* strings may span multiple lines.
+                          LEXED RAW; at parse time the content is
+                          interpolated: an open-brace expression
+                          close-brace embeds the value's text form at
+                          run time, doubled braces yield literal ones,
+                          and an empty or unparsable interpolation is a
+                          parse error. GRAMMAR.md section 9.13 *)
 
 (* Escape sequences are standalone tokens placed OUTSIDE string
    literals; the lexer concatenates adjacent strings and escape

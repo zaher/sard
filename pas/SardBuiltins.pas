@@ -40,6 +40,7 @@ function BuiltInJoin(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; 
 function BuiltInReplace(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
 function BuiltInFind(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
 function BuiltInContains(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
+function BuiltInConcat(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
 
 implementation
 function BuiltInPrint(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
@@ -1084,6 +1085,23 @@ begin
   S := StrToolArg(InterpObj, Args, 0, 'contains');
   Sub := StrToolArg(InterpObj, Args, 1, 'contains');
   Result := BooleanValue(Pos(Sub, S) > 0);
+end;
+
+{ concat(a, b, ...) - the text form of every argument glued together
+  (the same rendering print uses). Also the compilation target of string
+  interpolation. }
+function BuiltInConcat(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
+var
+  InterpObj: TSardRuntime;
+  I: Integer;
+  S: string;
+begin
+  InterpObj := TSardRuntime(Interp);
+  S := '';
+  for I := 0 to High(Args) do
+    if (Args[I] <> nil) then
+      S := S + Args[I].AsString;
+  Result := NewString(InterpObj, S);
 end;
 
 end.

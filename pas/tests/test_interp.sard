@@ -1,0 +1,38 @@
+// String interpolation.
+name = "world"
+print("Hello, {name}")            // Hello, world
+n = 5
+print("count: {n}")               // count: 5
+print("sum {n + 3}")              // sum 8
+user = "ann"
+print("{upper(user)} rocks")      // ANN rocks
+arr = [1, 2]
+print("list {join(arr, ',')}")    // list 1,2
+f : (x) { = x * 2 }
+print("f(21) = {f(21)}")          // f(21) = 42
+obj : { v = 9 }
+o = ~obj
+print("o.v = {o.v}")              // o.v = 9
+print("cmp {n > 1}")              // cmp true
+print("{n}{n}")                   // 55
+
+// doubled braces are literal
+print("{{literal}}")              // {literal}
+print("brace {{n}} stays")        // brace {n} stays
+
+// plain strings unchanged
+print("plain string")             // plain string
+
+// nested braces in the expression must balance
+m : { k = { = 3 } }
+print("call { m.k }")             // call 3
+
+// interpolation is re-evaluated per execution
+i = 0
+loop (3) {
+    i = i + 1
+    print("iter {i}")             // iter 1/2/3
+}
+
+// concat builtin (the compilation target)
+print(concat("a", 1, "b"))        // a1b

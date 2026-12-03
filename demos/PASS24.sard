@@ -23,5 +23,5 @@ if (x = 3) {
     print("other")
 }
 
-s = "{? not a region ?}"
+s = "{{? not a region ?}}"      // doubled braces: literal text
 print(s)

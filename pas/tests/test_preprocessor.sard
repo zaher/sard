@@ -35,9 +35,10 @@ if (x = 3) {? cond is true ?} {
 q = {? ?} { 7 }
 print(q)              // 7
 
-// braces inside strings are NOT affected
-s = "{? not a region ?}"
-t = "{* not a comment *}"
+// braces inside strings are NOT preprocessor markers; double them to
+// keep them literal (single braces now mean interpolation, GRAMMAR 9.13)
+s = "{{? not a region ?}}"
+t = "{{* not a comment *}}"
 print(s)
 print(t)
 

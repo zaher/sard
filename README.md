@@ -611,6 +611,7 @@ Both forms also accept parentheses: `break()` and `continue()`. They affect only
 | `upper` / `lower` / `trim` | Case conversion, whitespace trim |
 | `split` / `join` | String <-> array on a separator |
 | `replace` / `find` / `contains` | Substring replace, 0-based index (-1 = absent), substring test |
+| `concat` | Join the text forms of all arguments (also `"x {v} y"` interpolation) |
 | `now` | Current date/time as `date` |
 | `timestamp` | Current Unix timestamp as `integer` |
 | `namespace` / `extend` | Create / grow a namespace object with a named block |

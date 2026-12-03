@@ -44,6 +44,7 @@ type
     function ParsePostfixChain(StartNode: TASTNode): TASTNode;
     function MakeError(const Msg: string): ESardError;
     function NewNode(AKind: TNodeKind): TASTNode;
+    function InterpString(const S: string): TASTNode;
     function NewLiteralInt(V: Int64): TASTNode;
     function NewLiteralNum(V: Double): TASTNode;
     function NewLiteralStr(const V: string): TASTNode;
@@ -123,6 +124,143 @@ end;
 function TParser.NewNode(AKind: TNodeKind): TASTNode;
 begin
   Result := TASTNode.Create(AKind, FCurrent.Text, FCurrent.Line, FCurrent.Col);
+end;
+
+{ String literal interpolation: a brace-enclosed expression embeds its
+  value, and doubled braces yield literal ones. A string with no
+  interpolation compiles to a plain literal; otherwise it compiles to a
+  call to the 'concat' builtin with literal and expression parts as
+  arguments. The closing brace of an interpolation is matched by depth
+  counting, so nested braces inside the expression must balance. }
+function TParser.InterpString(const S: string): TASTNode;
+var
+  I, J, Depth, PartCount: Integer;
+  Cur, ExprText: string;
+  Parts: array of TASTNode;
+  Call, ArgsNode, IdNode, Part: TASTNode;
+  Lex: TLexer;
+  Sub: TParser;
+
+  procedure AddPart(Node: TASTNode);
+  begin
+    Inc(PartCount);
+    SetLength(Parts, PartCount);
+    Parts[PartCount - 1] := Node;
+  end;
+
+  procedure AddLiteral(const T: string);
+  var
+    N: TASTNode;
+  begin
+    N := NewNode(nkLiteral);
+    N.StrValue := T;
+    N.IsString := True;
+    AddPart(N);
+  end;
+
+begin
+  PartCount := 0;
+  Cur := '';
+  I := 1;
+  while I <= Length(S) do
+  begin
+    if S[I] = '{' then
+    begin
+      if (I < Length(S)) and (S[I + 1] = '{') then
+      begin
+        Cur := Cur + '{';
+        Inc(I, 2);
+      end
+      else
+      begin
+        Depth := 1;
+        J := I + 1;
+        while (J <= Length(S)) and (Depth > 0) do
+        begin
+          if S[J] = '{' then
+            Inc(Depth)
+          else if S[J] = '}' then
+          begin
+            Dec(Depth);
+            if Depth = 0 then
+              Break;
+          end;
+          Inc(J);
+        end;
+        if Depth <> 0 then
+          raise MakeError('Unterminated interpolation in string');
+        if Cur <> '' then
+        begin
+          AddLiteral(Cur);
+          Cur := '';
+        end;
+        ExprText := Copy(S, I + 1, J - I - 1);
+        if Trim(ExprText) = '' then
+          raise MakeError('Empty interpolation in string');
+        Lex := TLexer.Create(ExprText);
+        try
+          Sub := TParser.Create(Lex);
+          try
+            Part := Sub.ParseExpression();
+            if (Part <> nil) and (Sub.FCurrent.Kind <> tkEOF) and
+               (Sub.FCurrent.Kind <> tkNewLine) then
+            begin
+              Part.Free;
+              Part := nil;
+            end;
+            if Part = nil then
+              raise MakeError('Invalid interpolation: ' + ExprText);
+          finally
+            Sub.Free;
+          end;
+        finally
+          Lex.Free;
+        end;
+        AddPart(Part);
+        I := J + 1;
+      end;
+    end
+    else if S[I] = '}' then
+    begin
+      if (I < Length(S)) and (S[I + 1] = '}') then
+      begin
+        Cur := Cur + '}';
+        Inc(I, 2);
+      end
+      else
+      begin
+        Cur := Cur + '}';
+        Inc(I);
+      end;
+    end
+    else
+    begin
+      Cur := Cur + S[I];
+      Inc(I);
+    end;
+  end;
+
+  if PartCount = 0 then
+  begin
+    { No interpolation: ordinary literal (escaped braces already folded). }
+    Result := NewNode(nkLiteral);
+    Result.StrValue := Cur;
+    Result.IsString := True;
+    Exit;
+  end;
+  if Cur <> '' then
+    AddLiteral(Cur);
+
+  Call := NewNode(nkCall);
+  IdNode := NewNode(nkIdentifier);
+  IdNode.Name := 'concat';
+  Call.Left := IdNode;
+  ArgsNode := NewNode(nkStatements);
+  ArgsNode.Name := 'args';
+  for I := 0 to PartCount - 1 do
+    ArgsNode.AddChild(Parts[I]);
+  Call.AddChild(ArgsNode);
+  Result := Call;
 end;
 
 function TParser.NewLiteralInt(V: Int64): TASTNode;
@@ -1241,10 +1379,7 @@ begin
       end;
     tkString:
       begin
-        Node := NewNode(nkLiteral);
-        Node.StrValue := FCurrent.Text;
-        Node.IsString := True;
-        Result := Node;
+        Result := InterpString(FCurrent.Text);
         Advance;
       end;
     tkColor:

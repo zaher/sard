@@ -1,0 +1,7 @@
+// String interpolation
+name = "Sard"
+ver = 1
+print("Hello, {name} v{ver}!")      // Hello, Sard v1!
+print("{{curly}} braces stay")      // {curly} braces stay
+print("math: {ver + 1}")            // math: 2
+print("upper: {upper(name)}")       // upper: SARD

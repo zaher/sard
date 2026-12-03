@@ -128,6 +128,7 @@ begin
   RegisterBuiltin('replace',   @BuiltInReplace);
   RegisterBuiltin('find',      @BuiltInFind);
   RegisterBuiltin('contains',  @BuiltInContains);
+  RegisterBuiltin('concat',    @BuiltInConcat);
 
   { Program parameters: embedded hosts replace these via SetProgramArgs. }
   InitProgramArgs;

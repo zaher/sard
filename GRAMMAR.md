@@ -156,6 +156,8 @@ string-literal       := '"' <any characters except '"'>* '"'
 
 Strings may span multiple lines.
 
+**Interpolation:** a brace-enclosed expression inside a string — `"total: {price * 2}"` — is evaluated every time the string is used and replaced by its text form. Doubled braces yield one literal brace; a lone closing brace stays literal. The expression must be a valid single expression with balanced braces (empty braces are a parse error). See section 9.13.
+
 ```sard
 "Hello, World!"
 'multiline
@@ -1787,6 +1789,7 @@ The following are callable objects provided by the runtime:
 | `replace` | Replace every occurrence of a substring (section 9.12) |
 | `find` | 0-based index of the first substring match, or -1 (section 9.12) |
 | `contains` | Whether a substring occurs in a string (section 9.12) |
+| `concat` | Text form of all arguments joined together (section 9.13) |
 | `len` | Returns the length of an array or string |
 | `type` | Returns the type name of a value as a string (`none`, `integer`, `number`, `string`, `boolean`, `color`, `currency`, `date`, `array`, `object`) |
 | `now` | Returns the current date/time as a `date` value |
@@ -2457,6 +2460,37 @@ print(trim("  hi  "))                 // hi
 print(replace("a-b-c", "-", "+"))     // a+b+c
 print(find("hello", "ll"))            // 2
 print(contains("hello", "ell"))       // true
+```
+
+### 9.13 String Interpolation
+
+Any string literal supports interpolation: a brace-enclosed expression
+inside the string is evaluated each time the string is evaluated and
+replaced by the value's text form.
+
+```sard
+name = "world"
+n = 5
+print("Hello, {name}")          // Hello, world
+print("sum {n + 3}")            // sum 8
+print("list {join([1, 2], ',')}")  // list 1,2
+```
+
+**Rules:**
+- `{{` and `}}` produce literal braces; a lone `}` stays literal too
+- the expression is any valid single Sard expression — identifiers, calls,
+  operators, member access
+- braces inside the expression must balance (the closing brace is matched
+  by depth counting)
+- an empty or unparsable interpolation is a **parse error** (`Empty
+  interpolation in string` / `Invalid interpolation: ...`)
+- values are rendered exactly as `print` would show them (numbers, dates,
+  arrays included)
+- interpolated strings compile to a call of the `concat` builtin, which
+  is available directly: `concat("a", 1, "b")` → `"a1b"`
+
+```sard
+s = "{{? literal braces ?}}"   // {? literal braces ?}
 ```
 
 ---
