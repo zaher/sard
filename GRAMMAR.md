@@ -1,7 +1,7 @@
 # Sard Script Language — Complete Grammar & Reference
 
 > Version: 1.0  
-> Based on the Python interpreter implementation.
+> Normative grammar: [`grammar.ebnf`](grammar.ebnf). This document is the annotated reference (prose, examples, rationale); the implementation of record is the Pascal code under `pas/`.
 
 ---
 
@@ -64,9 +64,10 @@ Two comment styles are supported:
 ```
 single-line-comment  := "//" <any characters except newline>* newline
 multi-line-comment   := "/*" <any characters>* "*/"
+curly-comment        := "{*" <any characters>* "*}"
 ```
 
-`/* ... */` does **not** nest.
+`/* ... */` and `{* ... *}` do **not** nest. The lexer must recognize `{*` (and `{?`, see §10) before a plain `{` block token.
 
 ```sard
 // This is a single-line comment
@@ -75,6 +76,10 @@ multi-line-comment   := "/*" <any characters>* "*/"
  * This is a multi-line comment
  * // nested comments do NOT work here
  */
+
+{*
+ * This is a curly comment
+ *}
 ```
 
 ### 2.4 Tokens
@@ -2129,7 +2134,7 @@ val = pow(2, 8);   // 256
 
 ## 10. Preprocessor
 
-Preprocessor regions are tokenized but left unprocessed by the interpreter. External tools can replace them.
+Preprocessor regions are tokenized but left unprocessed by the interpreter. The region content is meant for the host/embedding application (similar to `<? ... ?>` blocks in PHP) — external tools can read or replace them before or alongside script execution.
 
 ```
 preprocessor         := "{?" <any characters>* "?}"
@@ -2363,186 +2368,37 @@ print(maybe(42))            // got: 42
 
 ## 12. Error Handling
 
-The interpreter raises three categories of errors:
+All errors are reported through the single exception class `ESardError` (`pas/SardTypes.pas`), with line/column information where available. The three categories are:
 
-### 12.1 Lexer Errors (`LexerError`)
+### 12.1 Lexer Errors
 
 - Unterminated string literal
 - Unterminated comment
 - Unexpected character
+- Invalid literal (hex, color, currency, date, escape sequence)
 
-### 12.2 Parser Errors (`ParseError`)
+### 12.2 Parser Errors
 
 - Unexpected token
 - Missing semicolon
 - Invalid assignment target
 - Unmatched braces / parentheses / brackets
 
-### 12.3 Runtime Errors (`SardRuntimeError`)
+### 12.3 Runtime Errors
 
 - Undefined identifier
 - Non-callable object invoked
-- Division by zero (Python propagates)
+- Division by zero
 - Invalid array index
-- Type mismatch in operations (Python propagates)
+- Type mismatch in operations
 
 ---
 
-## 13. EBNF Summary
+## 13. Normative Grammar
 
-```ebnf
-program              := statement*
+The complete EBNF grammar lives in [`grammar.ebnf`](grammar.ebnf) at the repository root and is the **normative** definition of Sard syntax. This document is the annotated reference for it -- prose, examples, and rationale. The executable conformance cases are `demos/PASS*.sard` and `demos/ERR*.sard`; the implementation of record is the Pascal code under `pas/`.
 
-statement            := declaration
-                        | empty-statement
-                        | assignment
-                        | return-statement
-                        | expression-statement
-                        | block-statement
-
-block-statement      := block
-
-empty-statement      := (";" | newline)+
-
-declaration          := identifier ":" declaration-body statement-term?
-
-declaration-body     := type ("=" expression)?
-                        | type? (newline* parameter-list)? newline* block?
-                       (* Note: parameter-list is optional for parameterless callable declarations.
-                        * When block is absent, this declares a callable signature (parameters only)
-                        * that can be defined later or serves as a forward declaration.
-                        * Newlines are ignored before a parameter list or block in callable declarations. *)
-
-type                 := identifier ("." identifier)*
-
-parameter-list       := "(" (parameter ("," parameter)*)? ")"
-
-parameter            := identifier (":" type)? ("=" expression)?
-
-assignment           := lvalue "=" expression statement-term
-                        | lvalue "+=" expression statement-term
-                        | lvalue "-=" expression statement-term
-
-(* lvalue is an identifier (with optional member/index suffixes) suitable for assignment *)
-(* Used for: assignment targets and postfix ++/-- *)
-lvalue               := lvalue-primary (lvalue-suffix)*
-lvalue-primary       := identifier
-lvalue-suffix        := "." identifier
-                        | "[" expression "]"
-
-return-statement     := "=" expression statement-term
-
-expression-statement := expression statement-term
-
-statement-term       := ";" | newline | "}"
-
-(* Block with implicit statement terminator at closing brace *)
-block                := "{" block-body "}"
-
-block-body           := statement*
-
-expression           := logical_or
-
-logical_or           := logical_and (("|" | "or") logical_and)*
-
-logical_and          := comparison (("&" | "and") comparison)*
-
-comparison           := type-comparison (("=" | "<>" | "!=" | "<" | ">" | "<=" | ">=") type-comparison)*
-                        (* Chaining: a < b < c is captured as a flat sequence [a, <, b, <, c]
-                         * and semantically expanded to (a < b) and (b < c) — like Python.
-                         * The parser must NOT build a left-associative binary tree;
-                         * instead it collects the chain as a flat list for later expansion. *)
-
-type-comparison      := additive ("==" additive)?      (* Type comparison - like Pascal `is`; does NOT chain *)
-                        (* Higher precedence than value comparisons — binds tighter than =, <>, <, etc. *)
-
-additive             := multiplicative (("+" | "-") multiplicative)*
-
-multiplicative       := power (("*" | "/" | "mod") power)*
-
-power                := unary ("^" power)?     (* Right-associative: a ^ b ^ c = a ^ (b ^ c) *)
-
-unary                := ("-" | "+" | "!" | "not") unary 
-                       | prefix-inc-dec 
-                       | postfix
-                       (* Note: prefix inc/dec require lvalue; other unary ops take any unary expression *)
-
-prefix-inc-dec       := ("++" | "--") lvalue
-
-(* Postfix expressions - primary with chain of access operations, optional single call, more access, then final ops *)
-postfix              := primary (postfix-link)*
-
-(* Each link in the chain is one operation: access, call, block, or final operator *)
-postfix-link         := postfix-access
-                      | postfix-call
-                      | block
-                      | postfix-final
-
-(* Access operations: member or index *)
-postfix-access       := "[" expression "]" 
-                      | "." identifier
-
-(* Call operations: argument-list and named-block are separate call forms.
- * Multiple named-blocks can appear in a chain (if/else-if/else).
- * At most ONE argument-list is allowed per postfix chain.
- * func()() is invalid — the result of a call cannot be called again.
- * Standard EBNF cannot express "at most one" — this constraint is enforced
- * by the parser: after an argument-list is consumed, subsequent postfix-call
- * links may only contain named-blocks. *)
-postfix-call         := argument-list block?
-                       | named-block
-
-(* Final postfix operations: end the chain, no further operations allowed *)
-postfix-final        := postfix-percent
-                      | postfix-inc-dec
-
-postfix-percent      := "%"
-
-postfix-inc-dec      := ("++" | "--")    (* Semantic constraint: the entire preceding postfix chain must be an lvalue (identifier, member access, or index); enforced by semantic analysis *)
-
-named-block          := identifier argument-list? block
-                      | "else" "if" argument-list block     (* else-if chain: else if (cond) { ... } *)
-                      | "else" block                        (* final else block *)
-                      (* SYNTACTIC CONSTRAINT: Named blocks can only follow: *)
-                      (*   - argument-list: if (cond) { } else { } *)
-                      (*   - anonymous block: while (cond) { } else { } *)
-                      (*   - another named-block: chained named blocks *)
-                      (* The EBNF above cannot express this constraint - it must be enforced by the parser. *)
-
-primary              := literal
-                        | identifier
-                        | qualified-identifier
-                        | "(" expression ")"
-                        | block
-                        | "~" identifier
-                        | "~~" identifier
-                        | "@" expression
-                        | array-literal
-                        | type-cast
-
-type-cast            := type-name "(" expression ")"
-
-type-name            := "integer" | "number" | "string" | "boolean"
-                        | "color" | "currency" | "date" | "array" | "object"
-
-literal              := integer-literal
-                        | number-literal
-                        | hex-literal
-                        | string-literal
-                        | color-literal
-                        | currency-literal
-                        | date-literal
-                        | none-literal
-
-none-literal         := "none"   (* case-insensitive *)
-
-argument-list        := "(" (argument ("," argument)*)? ")"
-argument             := expression?
-
-array-literal        := "[" (expression ("," expression)*)? "]"
-
-qualified-identifier := identifier ("." identifier)*
-```
+When the language changes: update `grammar.ebnf` and add a PASS/ERR conformance case first, then this document, then the Pascal implementation.
 
 ---
 

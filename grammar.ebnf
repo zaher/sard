@@ -1,0 +1,298 @@
+(*======================================================================
+
+  Sard — Normative Grammar
+  Version: 1.0
+
+  This file is the NORMATIVE grammar of the Sard language.
+
+    * grammar.ebnf — the rules of record (this file)
+    * GRAMMAR.md   — annotated reference: prose, examples, rationale
+    * demos/       — executable conformance cases (PASS*.sard / ERR*.sard)
+    * pas/         — implementation of record (FPC, Delphi-compatible)
+
+  When the language changes: update this file and add PASS/ERR cases
+  in demos/ first, then GRAMMAR.md, then the Pascal implementation.
+
+  Notation: ISO-style EBNF.
+    :=        definition          |   alternation
+    ( )       grouping            ?   optional (0 or 1)
+    *         zero or more        +   one or more
+    {n}       exactly n times     {a,b}  between a and b times
+    "text"    terminal string     (* ... *)  comments and notes
+    < ... >   informal character-set description
+
+  Bare identifiers used as terminals in the syntax rules (identifier,
+  integer-literal, newline, ...) are defined in the Lexical section.
+
+======================================================================*)
+
+(* ========================= Reserved words ===========================
+
+  Case-insensitive reserved words are limited to:
+      true  false  none
+  and the built-in type names:
+      integer  number  string  boolean  color  currency
+      date  array  object
+
+  if / else / while / loop / for / break / continue / exit are NOT
+  reserved words — they are ordinary built-in objects in the root
+  scope (GRAMMAR.md §9). The named operators mod, and, or, not are
+  recognized as special tokens by the lexer but behave as extensible
+  operator-handler objects (GRAMMAR.md §2.5, §9.2).
+===================================================================== *)
+
+(* ======================== Lexical structure ========================= *)
+
+newline             := <line feed (\n) or carriage-return + line feed (\r\n)>
+
+digit               := "0" | "1" | "2" | "3" | "4"
+                       | "5" | "6" | "7" | "8" | "9"
+
+hex-digit           := digit | "a" | "b" | "c" | "d" | "e" | "f"
+                       (* case-insensitive: A-F also accepted *)
+
+(* Underscores may separate digits in any numeric literal; they are
+   stripped by the lexer and never affect the value. *)
+integer-literal     := digit ("_"? digit)*
+
+number-literal      := digit ("_"? digit)* "." digit ("_"? digit)*
+
+hex-literal         := "0x" hex-digit ("_"? hex-digit)*
+
+string-literal      := '"' <any characters except '"'>* '"'
+                       | "'" <any characters except "'">* "'"
+                       (* strings may span multiple lines *)
+
+(* Escape sequences are standalone tokens placed OUTSIDE string
+   literals; the lexer concatenates adjacent strings and escape
+   tokens into a single string value at the tokenization stage, so
+   after lexing an escape only ever exists inside a string literal. *)
+escape-sequence     := <backslash> ("n" | "r" | "t" | <backslash> | "0")
+
+color-literal       := "#" hex-digit ("_"? hex-digit){5}
+                       | "#" hex-digit ("_"? hex-digit){2}
+                       (* 3-digit shorthand doubles: #abc -> #aabbcc *)
+
+currency-literal    := "$" digit ("_"? digit)*
+                       ("." digit ("_"? digit){0,5})?
+                       (* fixed-point with at most 6 fractional digits *)
+
+date-literal        := "0t" digit ("_"? digit){7,13}
+                       (* 0tYYYYMMDD[HH[NN[SS]]] — after stripping "_"
+                          the literal must hold 8, 10, 12 or 14 digits;
+                          the lexer validates date and time *)
+
+none-literal        := "none"            (* case-insensitive *)
+
+boolean-literal     := "true" | "false"  (* case-insensitive reserved
+                          words; GRAMMAR.md §3.3 also describes them
+                          as built-in objects *)
+
+(* Identifiers follow UAX #31 (GRAMMAR.md §2.5); they are stored
+   lowercased — the language is case-insensitive. *)
+identifier          := identifier-start identifier-continue*
+
+identifier-start    := <letter> | "_"
+                       | <unicode Lu Ll Lt Lm Lo Nl>
+
+identifier-continue := identifier-start | digit
+                       | <unicode Mn Mc Nd Pc>
+
+qualified-identifier := identifier ("." identifier)*
+
+type                := identifier ("." identifier)*
+
+type-name           := "integer" | "number" | "string" | "boolean"
+                       | "color" | "currency" | "date" | "array"
+                       | "object"
+
+(* Comments and preprocessor regions are skipped like whitespace.
+   /* */ does not nest. The lexer must try "{?" before "{"; a
+   preprocessor region is tokenized but left unprocessed by the
+   interpreter (GRAMMAR.md §2.3, §10). *)
+single-line-comment := "//" <any characters except newline>* newline
+
+multi-line-comment  := "/*" <any characters>* "*/"
+
+curly-comment       := "{*" <any characters>* "*}"
+
+preprocessor        := "{?" <any characters>* "?}"
+
+(* Newline is a statement terminator by default. It is ignored when
+   an expression line ends with an operator or opening bracket, when
+   it precedes a parameter list or block in a declaration, and around
+   named-block keywords (GRAMMAR.md §2.2, §4.7, §5.1). *)
+statement-term      := ";" | newline | "}"
+
+(* ============================== Syntax ============================== *)
+
+program             := statement*
+
+statement           := declaration
+                       | empty-statement
+                       | assignment
+                       | return-statement
+                       | expression-statement
+                       | block-statement
+
+block-statement     := block
+
+empty-statement     := (";" | newline)+
+
+declaration         := identifier ":" declaration-body statement-term?
+
+declaration-body    := type ("=" expression)?
+                       | type? (newline* parameter-list)? newline* block?
+                       (* parameter-list is optional for parameterless
+                          callable declarations. When block is absent
+                          this declares a callable signature (forward
+                          declaration). Newlines are ignored before a
+                          parameter list or a block, never before "=".
+                          A block immediately after ":" is ALWAYS a
+                          callable declaration, never a variable
+                          initialized with a block — use "=" for that.
+                          GRAMMAR.md §5.1 *)
+
+parameter-list      := "(" (parameter ("," parameter)*)? ")"
+
+parameter           := identifier (":" type)? ("=" expression)?
+                       | identifier "..."
+                       (* "..." = open (variadic) parameter: must be
+                          last in the list, takes no type annotation
+                          and no default value; it collects the
+                          remaining arguments into an array.
+                          GRAMMAR.md §5.1 *)
+
+assignment          := lvalue "=" expression statement-term
+                       | lvalue "+=" expression statement-term
+                       | lvalue "-=" expression statement-term
+                       (* the target must be an lvalue; "(x) = 5" is a
+                          comparison, not an assignment. §5.3 *)
+
+lvalue              := lvalue-primary (lvalue-suffix)*
+
+lvalue-primary      := identifier
+
+lvalue-suffix       := "." identifier
+                       | "[" expression "]"
+
+return-statement    := "=" expression statement-term
+                       (* block return; valid only as a direct
+                          statement of a block or at top level, never
+                          inside an expression (GRAMMAR.md §5.4) *)
+
+expression-statement := expression statement-term
+
+block               := "{" block-body "}"
+
+block-body          := statement*
+
+expression          := logical-or
+
+logical-or          := logical-and (("|" | "or") logical-and)*
+
+logical-and         := comparison (("&" | "and") comparison)*
+
+comparison          := type-comparison
+                       (("=" | "<>" | "!=" | "<" | ">" | "<=" | ">=")
+                        type-comparison)*
+                       (* Chaining: a < b < c is captured as a flat
+                          sequence [a, <, b, <, c] and expanded
+                          semantically to (a < b) and (b < c) — like
+                          Python. The parser must NOT build a
+                          left-associative binary tree. Chaining
+                          applies in expression contexts only; at
+                          statement level the first "=" is assignment.
+                          GRAMMAR.md §4.4 *)
+
+type-comparison     := additive ("==" additive)?
+                       (* type check, like Pascal "is"; binds tighter
+                          than value comparisons; does NOT chain *)
+
+additive            := multiplicative (("+" | "-") multiplicative)*
+
+multiplicative      := power (("*" | "/" | "mod") power)*
+
+power               := unary ("^" power)?
+                       (* right-associative: a ^ b ^ c = a ^ (b ^ c) *)
+
+unary               := ("-" | "+" | "!" | "not") unary
+                       | prefix-inc-dec
+                       | postfix
+
+prefix-inc-dec      := ("++" | "--") lvalue
+
+postfix             := primary (postfix-link)*
+
+postfix-link        := postfix-access
+                       | postfix-call
+                       | block
+                       | postfix-final
+
+postfix-access      := "[" expression "]"
+                       | "." identifier
+
+postfix-call        := argument-list block?
+                       | named-block
+                       (* At most ONE argument-list per postfix chain:
+                          func()() is invalid. Enforced by the parser. *)
+
+postfix-final       := postfix-percent
+                       | postfix-inc-dec
+
+postfix-percent     := "%"
+
+postfix-inc-dec     := ("++" | "--")
+                       (* Terminal operations: no postfix-link may
+                          follow "%", "++" or "--"; ++/-- operands
+                          must be lvalues. Enforced by semantic
+                          analysis. GRAMMAR.md §4.11 *)
+
+named-block         := identifier argument-list? block
+                       | "else" "if" argument-list block
+                       | "else" block
+                       (* CONSTRAINT: a named block may only follow an
+                          argument-list, an anonymous block, or another
+                          named block — enforced by the parser.
+                          Newlines are ignored around the keyword and
+                          between the keyword and its "{". *)
+
+primary             := literal
+                       | identifier
+                       | qualified-identifier
+                       | "(" expression ")"
+                       | block
+                       | "~" identifier
+                       | "~~" identifier
+                       | "@" expression
+                       | array-literal
+                       | type-cast
+                       (* a bare identifier naming a parameterless
+                          callable resolves to an implicit invocation
+                          when used as a value (GRAMMAR.md §4.7) *)
+
+type-cast           := type-name "(" expression ")"
+                       (* Pascal-style cast; parsed as a primary *)
+
+literal             := integer-literal
+                       | number-literal
+                       | hex-literal
+                       | string-literal
+                       | color-literal
+                       | currency-literal
+                       | date-literal
+                       | boolean-literal
+                       | none-literal
+
+argument-list       := "(" (argument ("," argument)*)? ")"
+
+argument            := expression?
+                       (* an omitted argument uses the parameter's
+                          declared default value, or none *)
+
+array-literal       := "[" (expression ("," expression)*)? "]"
+                       (* [expr] * N repeats — parsed via multiplicative
+                          and handled at runtime when an operand is an
+                          array; arr + [..] appends — parsed via
+                          additive and handled at runtime.
+                          GRAMMAR.md §4.8 *)

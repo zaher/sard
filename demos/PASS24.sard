@@ -1,0 +1,27 @@
+// Preprocessor regions and curly comments
+{?
+    #include "config.sard"
+    preprocessor region: tokenized away, used by the host application
+?}
+
+{* multi-line
+curly comment *}
+
+x = 1
+{? region between statements ?}
+x += 2
+print(x)              // 3
+
+add : (a, b) {? region before body ?} {
+    = a + b
+}
+print(add(2, 3))      // 5
+
+if (x = 3) {
+    print("three")
+} else {* alternate branch comment *} {
+    print("other")
+}
+
+s = "{? not a region ?}"
+print(s)

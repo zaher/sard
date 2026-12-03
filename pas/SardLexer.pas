@@ -108,7 +108,7 @@ end;
 
 procedure TLexer.SkipComment;
 var
-  C: Char;
+  C, CloseA, CloseB: Char;
 begin
   if (Peek = '/') and (PeekAt(1) = '/') then
   begin
@@ -127,6 +127,34 @@ begin
           Advance;
           Break;
         end;
+      end
+      else if C = #10 then NewLine;
+    end;
+  end
+  else if (Peek = '{') and ((PeekAt(1) = '?') or (PeekAt(1) = '*')) then
+  begin
+    { Curly-brace opening forms: question-brace starts a preprocessor }
+    { region (tokenized away here, used by the host or embed language) }
+    { and star-brace starts a curly comment. Both skip like a block }
+    { comment until their closing sequence. }
+    if PeekAt(1) = '?' then
+    begin
+      CloseA := '?';
+      CloseB := '}';
+    end
+    else
+    begin
+      CloseA := '*';
+      CloseB := '}';
+    end;
+    Advance; Advance;
+    while FPos <= FLength do
+    begin
+      C := Advance;
+      if (C = CloseA) and (Peek = CloseB) then
+      begin
+        Advance;
+        Break;
       end
       else if C = #10 then NewLine;
     end;
@@ -405,8 +433,10 @@ begin
 
     C := Peek;
 
-    { Comments }
-    if (C = '/') and ((PeekAt(1) = '/') or (PeekAt(1) = '*')) then
+    { Comments, curly comments and preprocessor regions. }
+    { Note: '{?' and '{*' must be checked before the '{' block token. }
+    if ((C = '/') and ((PeekAt(1) = '/') or (PeekAt(1) = '*'))) or
+       ((C = '{') and ((PeekAt(1) = '?') or (PeekAt(1) = '*'))) then
     begin
       SkipComment;
       Continue;

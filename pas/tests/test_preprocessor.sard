@@ -1,0 +1,46 @@
+// Preprocessor regions {? ?} and curly comments {* *} (GRAMMAR.md 2.3, 10)
+
+{?
+    #include "config.sard"
+    this whole region is ignored by the lexer
+?}
+
+print("ok")   {* inline curly comment *}
+
+{*
+  multi-line curly comment
+*}
+
+x = 1
+{? region between statements ?}
+x += 2
+print(x)              // 3
+
+// region between signature and body
+add : (a, b)
+{? region before body ?}
+{
+    = a + b
+}
+print(add(2, 3))      // 5
+
+// regions and curly comments between block continuations
+if (x = 3) {? cond is true ?} {
+    print("three")
+} else {* alternate *} {
+    print("other")
+}
+
+// lexer strips the region, leaving a plain block expression
+q = {? ?} { 7 }
+print(q)              // 7
+
+// braces inside strings are NOT affected
+s = "{? not a region ?}"
+t = "{* not a comment *}"
+print(s)
+print(t)
+
+// lone braces still open blocks
+r = { = 42 }
+print(r)              // 42

@@ -13,6 +13,7 @@
 --* Clock
 --* Add Now()
 --* Math functons (Round, Abs, Min, Max, Sin, Cos, Tan)
+--* Preprocessor regions `{? ?}` and curly comments `{* *}` (lexer skips them; see test_preprocessor / PASS24)
 
 * Date operators Print(0t2026_10_10 - 0t2026_10_11)
 * Functions in core (Timestamp: Integer, Time, Format)
@@ -26,6 +27,7 @@
 * Inherited object/extend
 
 * Continue implemented for `while`, `loop`, and `for`.
+* ERR demos that run clean (exit 0): ERR04 (`+ 2` on its own line is a valid unary-plus statement), ERR11 (the erroring lines are commented out), ERR13 (strict `x : integer` does not reject `"test"` — fix runtime type enforcement or the demo). ERR10 is valid by design (shadowing non-reserved built-ins).
 
 * Graph rebuilt after `.graphifyignore` exclusions; generated ANTLR and backup hubs are gone.
 * Interpreter split complete: see `doc/interpreter-modules.md`.
