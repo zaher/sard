@@ -225,9 +225,11 @@ Sard's dynamic object/callable model intact.
 - Phase 2 has started:
   - bare and parameterless calls no longer build synthetic `nkCall` AST nodes;
   - zero-argument `EvalCall` sites skip argument and block wrapper arrays;
-  - the global `TSardValue` object pool has been removed.
+  - the global `TSardValue` object pool has been removed;
+  - uniquely owned integer members can be incremented and accumulated in place.
 - The benchmark baseline was recorded after removing the pool. Pool removal made
   the current scalar-object model slightly slower (roughly 5-15% on the loop and
   branch benchmarks), which is the expected tradeoff for keeping lifetime
-  behavior simple. Later phases should recover that cost by eliminating most
-  scalar value allocations rather than reintroducing object pooling.
+  behavior simple. In-place integer updates recovered and improved the counter,
+  string, and branch benchmarks without adding a value pool. Later phases should
+  continue to reduce allocations directly rather than reintroducing pooling.

@@ -1,0 +1,14 @@
+// Regression: uniquely owned integers may update in place, shared values must not.
+a = 5
+b = a
+a++
+print("alias-first", a, b)
+a++
+print("alias-second", a, b)
+
+c = 0
+c = c + 1
+print("accumulator", c)
+d = c
+c += 2
+print("shared", c, d)

@@ -391,6 +391,34 @@ begin
   if not EvalLValue(Runtime, Node.Left, Scope, Owner, Name, Index, IsIndexed, OwnerOwned, Existing) then
     raise ESardError.Create('Invalid assignment target');
 
+  { Fast accumulator update for `x = x + <integer literal>` and `x += <integer
+    literal>`. A uniquely owned integer slot can be updated in place. The RHS
+    literal cannot mutate x, so the existing value remains valid. }
+  if (not IsIndexed) and (Node.Left.Kind = nkIdentifier) and
+     (Existing <> nil) and (Existing.Kind = vkInteger) and
+     (Existing.RefCount = 1) and (Existing.DeclaredType = '') and
+     (Node.Right <> nil) and (Node.Right.Kind = nkBinary) and
+     ((Node.Right.Op = '+') or (Node.Right.Op = '-')) and
+     (Node.Right.Left <> nil) and (Node.Right.Left.Kind = nkIdentifier) and
+     (Node.Right.Left.Name = Node.Left.Name) and
+     (Node.Right.Right <> nil) and (Node.Right.Right.Kind = nkLiteral) and
+     (not Node.Right.Right.IsNone) and
+     (not Node.Right.Right.IsString) and (not Node.Right.Right.IsDate) and
+     (Node.Right.Right.CurrencyValue = 0) and (Node.Right.Right.ColorValue = 0) and
+     (Node.Right.Right.FloatValue >= -1e-15) and
+     (Node.Right.Right.FloatValue <= 1e-15) then
+  begin
+    if Node.Right.Op = '+' then
+      Existing.IntValue := Existing.IntValue + Node.Right.Right.IntValue
+    else
+      Existing.IntValue := Existing.IntValue - Node.Right.Right.IntValue;
+    Result := Existing;
+    Result.AddRef;
+    if OwnerOwned then
+      Owner.Release;
+    Exit;
+  end;
+
   { Accountant calculator mode at top level: check RHS pattern }
   AccountantOp := '';
   PercentNode := nil;

@@ -68,6 +68,7 @@ Review the updated `.expected` files before committing them.
   array/string `for`, including nested loops
 - `11_continue_error.sard` — `continue` outside a loop
 - `12_break_error.sard` — `break` outside a loop
+- `13_integer_alias.sard` — uniquely owned and shared integer increment/update
 
 Keep these scripts deterministic: do not print `now`, `timestamp`, `clock`, or
 anything else that changes between runs.

@@ -320,22 +320,37 @@ begin
     end
     else
     begin
-      { Non-mutating: replace the stored value rather than writing in place.
-        This is required because the stored value may be a shared singleton
-        (small-int cache / true/false/none) which must never be mutated. }
-      if Existing = nil then
-        OldInt := 0
+      if (Existing <> nil) and (Existing.Kind = vkInteger) and
+         (Existing.RefCount = 1) then
+      begin
+        { Uniquely owned integer objects can be updated in place. This keeps
+          ordinary loop counters from allocating a new value object each
+          iteration while preserving copy behavior when another value refers
+          to the same object. }
+        if Node.Op = '++' then
+          Existing.IntValue := Existing.IntValue + 1
+        else
+          Existing.IntValue := Existing.IntValue - 1;
+        Result := Existing;
+        Result.AddRef;
+      end
       else
-        OldInt := Existing.IntValue;
-      if Node.Op = '++' then NewInt := OldInt + 1 else NewInt := OldInt - 1;
-      NewVal := IntegerValue(NewInt);
-      if Owner = nil then
-        Scope.SetMember(Name, NewVal)
-      else
-        Owner.SetMember(Name, NewVal);
-      Result := NewVal;
-      Result.AddRef;
-      NewVal.Release;
+      begin
+        { Shared or non-integer values are replaced rather than mutated. }
+        if Existing = nil then
+          OldInt := 0
+        else
+          OldInt := Existing.IntValue;
+        if Node.Op = '++' then NewInt := OldInt + 1 else NewInt := OldInt - 1;
+        NewVal := IntegerValue(NewInt);
+        if Owner = nil then
+          Scope.SetMember(Name, NewVal)
+        else
+          Owner.SetMember(Name, NewVal);
+        Result := NewVal;
+        Result.AddRef;
+        NewVal.Release;
+      end;
     end;
   finally
     if OwnerOwned then Owner.Release;
@@ -393,19 +408,32 @@ begin
     end
     else
     begin
-      { Non-mutating replacement (see EvalPrefixIncDec). }
-      if Existing = nil then
-        OldInt := 0
-      else
+      if (Existing <> nil) and (Existing.Kind = vkInteger) and
+         (Existing.RefCount = 1) then
+      begin
         OldInt := Existing.IntValue;
-      if Node.Op = '++' then NewInt := OldInt + 1 else NewInt := OldInt - 1;
-      NewVal := IntegerValue(NewInt);
-      if Owner = nil then
-        Scope.SetMember(Name, NewVal)
+        if Node.Op = '++' then
+          Existing.IntValue := OldInt + 1
+        else
+          Existing.IntValue := OldInt - 1;
+        Result := IntegerValue(OldInt);
+      end
       else
-        Owner.SetMember(Name, NewVal);
-      NewVal.Release;
-      Result := IntegerValue(OldInt);
+      begin
+        { Shared or non-integer values are replaced (see EvalPrefixIncDec). }
+        if Existing = nil then
+          OldInt := 0
+        else
+          OldInt := Existing.IntValue;
+        if Node.Op = '++' then NewInt := OldInt + 1 else NewInt := OldInt - 1;
+        NewVal := IntegerValue(NewInt);
+        if Owner = nil then
+          Scope.SetMember(Name, NewVal)
+        else
+          Owner.SetMember(Name, NewVal);
+        NewVal.Release;
+        Result := IntegerValue(OldInt);
+      end;
     end;
   finally
     if OwnerOwned then Owner.Release;
