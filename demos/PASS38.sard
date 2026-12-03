@@ -1,0 +1,14 @@
+// try/finally
+try {
+    print("work")             // work
+} finally {
+    print("cleanup")          // cleanup - always runs
+}
+
+try {
+    o = ~missing_proto        // raises
+} catch (e) {
+    print("caught:", e)       // caught: Undefined prototype: missing_proto
+} finally {
+    print("done")             // done
+}

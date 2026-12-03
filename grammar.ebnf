@@ -281,8 +281,8 @@ named-block         := identifier argument-list? block
                           named block, or a bare callee
                           expression — enforced by the parser.
                           Newlines are ignored before the
-                           continuation keywords "else" and "catch"
-                           and between the keyword and its "{". *)
+                          continuation keywords "else", "catch" and
+                          "finally", and between the keyword and its "{". *)
 
 primary             := literal
                        | identifier

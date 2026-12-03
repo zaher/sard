@@ -1,0 +1,77 @@
+// try/finally.
+log = ""
+
+// Normal path: body then finally.
+try {
+    log = log + "T"
+} finally {
+    log = log + "F"
+}
+print(log)                        // TF
+
+// Catch and finally: body, catch, finally.
+log = ""
+try {
+    a = ~miss1
+} catch (e) {
+    log = log + "C"
+} finally {
+    log = log + "F"
+}
+print(log)                        // CF
+
+// No catch: finally runs before the error propagates.
+log = ""
+try {
+    try {
+        b = ~miss2
+    } finally {
+        log = log + "F"
+    }
+} catch (e) {
+    log = log + "C"
+}
+print(log)                        // FC
+
+// An error escaping the catch block still runs finally once.
+log = ""
+try {
+    try {
+        c = ~miss3
+    } catch (e) {
+        log = log + "C"
+        d = ~miss4
+    } finally {
+        log = log + "F"
+    }
+} catch (f) {
+    print("escaped:", f)          // escaped: Undefined prototype: miss4
+}
+print(log)                        // CF
+
+// break passes through; the finally of every entered try runs.
+i = 0
+n = 0
+loop (5) {
+    i = i + 1
+    try {
+        if (i = 3) { break }
+    } finally {
+        n = n + 1
+    }
+}
+print("i:", i, "n:", n)           // i 3, n 3
+
+// The try value survives; the finally value is discarded.
+v = try { = 7 } finally { = 0 }
+print(v)                          // 7
+
+// Returning across a finally inside a function.
+f : (x) {
+    try {
+        = x * 2
+    } finally {
+        print("clean")
+    }
+}
+print(f(4))                       // clean, then 8

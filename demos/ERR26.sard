@@ -1,0 +1,8 @@
+// uncaught error still lets finally run, then the error ends the program
+// ERROR: Undefined prototype: boom_proto
+try {
+    o = ~boom_proto
+} finally {
+    print("cleanup runs first")   // printed, then the error propagates
+}
+print("never printed")

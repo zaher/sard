@@ -855,24 +855,39 @@ begin
   Result := RunNamespaceBlock(Interp, Scope, Args, Blocks, True);
 end;
 
-{ try / catch: run the try block; when it raises a runtime error the message
-  becomes a string value bound to the catch parameter and the catch block
-  runs. Without a catch block the error propagates. break/continue are loop
-  control, not errors, and pass straight through. }
+{ try / catch / finally: run the try block; when it raises a runtime error
+  the message becomes a string value bound to the catch parameter and the
+  catch block runs. Without a catch block the error propagates. break/
+  continue are loop control, not errors, and pass straight through. A
+  finally block always runs - on normal completion, after a handled catch,
+  and before an error propagates; its own value is discarded. }
 function BuiltInTry(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
 var
   I, ArgIdx: Integer;
   BlockNode: TASTNode;
-  TryBlock, CatchBlock, ArgListNode: TASTNode;
+  TryBlock, CatchBlock, FinallyBlock, ArgListNode: TASTNode;
   InterpObj: TSardRuntime;
   Ret: TSardValue;
   ErrMsg, ParamName: string;
   Caught: Boolean;
   CatchScope, ErrVal: TSardValue;
+
+  procedure RunFinally;
+  var
+    FRet: TSardValue;
+  begin
+    if FinallyBlock = nil then
+      Exit;
+    FRet := InterpObj.ExecuteBlock(FinallyBlock, Scope);
+    if FRet <> nil then
+      FRet.Release;
+  end;
+
 begin
   InterpObj := TSardRuntime(Interp);
   TryBlock := nil;
   CatchBlock := nil;
+  FinallyBlock := nil;
   if Blocks <> nil then
   begin
     for I := 0 to Blocks.ChildCount - 1 do
@@ -881,7 +896,9 @@ begin
       if BlockNode.Name = '' then
         TryBlock := BlockNode
       else if LowerCase(BlockNode.Name) = 'catch' then
-        CatchBlock := BlockNode;
+        CatchBlock := BlockNode
+      else if LowerCase(BlockNode.Name) = 'finally' then
+        FinallyBlock := BlockNode;
     end;
   end;
   if TryBlock = nil then
@@ -898,7 +915,10 @@ begin
     on E: ESardError do
     begin
       if CatchBlock = nil then
+      begin
+        RunFinally;
         raise;
+      end;
       ErrMsg := E.Message;
       Caught := True;
     end;
@@ -945,7 +965,13 @@ begin
         if ArgIdx >= 0 then
           CatchBlock.Children[ArgIdx] := nil;
         try
-          Ret := InterpObj.ExecuteBlock(CatchBlock, CatchScope);
+          try
+            Ret := InterpObj.ExecuteBlock(CatchBlock, CatchScope);
+          except
+            { an error escaping the catch block still runs finally }
+            RunFinally;
+            raise;
+          end;
         finally
           if ArgIdx >= 0 then
             CatchBlock.Children[ArgIdx] := ArgListNode;
@@ -963,6 +989,7 @@ begin
       CatchScope.Release;
     end;
   end;
+  RunFinally;
   if Result = nil then
     Result := InterpObj.NewValue;
 end;

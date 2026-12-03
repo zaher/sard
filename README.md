@@ -635,7 +635,7 @@ Both forms also accept parentheses: `break()` and `continue()`. They affect only
 | `break` | Terminate the nearest enclosing loop |
 | `continue` | Skip the rest of the current loop iteration |
 | `exit` | Return a value from the current callable |
-| `try` / `catch` | Run a block; handle a runtime error with `catch(e)` |
+| `try` / `catch` / `finally` | Run a block; handle a runtime error with `catch(e)`; `finally` always runs |
 
 ```sard
 arr = [10, 20, 30];
