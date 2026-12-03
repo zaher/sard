@@ -1,0 +1,6 @@
+// try without catch: the error propagates
+// ERROR: Undefined prototype: missing_proto
+try {
+    o = ~missing_proto
+}
+print("never printed")

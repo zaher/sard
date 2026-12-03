@@ -50,6 +50,7 @@ type
     function NewIdent(const V: string): TASTNode;
     function CloneLValue(Node: TASTNode): TASTNode;
     function IsTypeName(const Name: string): Boolean;
+    function BlockContWord(const AText: string): Boolean;
     procedure SkipNewlinesBeforeContinuation;
   public
     constructor Create(Lexer: TLexer);
@@ -167,6 +168,17 @@ begin
   N := LowerCase(Name);
   Result := (N = 'integer') or (N = 'number') or (N = 'string') or (N = 'boolean') or
             (N = 'color') or (N = 'currency') or (N = 'array') or (N = 'object');
+end;
+
+{ Identifiers that may start a named block on the line AFTER the closing
+  brace of the previous block (the newline is swallowed and the chain
+  continues): else (if/while chains), catch and finally (try chains). }
+function TParser.BlockContWord(const AText: string): Boolean;
+var
+  N: string;
+begin
+  N := LowerCase(AText);
+  Result := (N = 'else') or (N = 'catch') or (N = 'finally');
 end;
 
 procedure TParser.SkipNewlinesBeforeContinuation;
@@ -996,7 +1008,7 @@ begin
           begin
             Saved := FCurrent;
             while FCurrent.Kind = tkNewLine do Advance;
-            if not ((FCurrent.Kind = tkIdentifier) and (LowerCase(FCurrent.Text) = 'else')) then
+            if not ((FCurrent.Kind = tkIdentifier) and BlockContWord(FCurrent.Text)) then
             begin
               FLookahead := FCurrent;
               FHasLookahead := True;
@@ -1011,7 +1023,7 @@ begin
             begin
               Saved := FCurrent;
               while FCurrent.Kind = tkNewLine do Advance;
-              if not ((FCurrent.Kind = tkIdentifier) and (LowerCase(FCurrent.Text) = 'else')) then
+              if not ((FCurrent.Kind = tkIdentifier) and BlockContWord(FCurrent.Text)) then
               begin
                 FLookahead := FCurrent;
                 FHasLookahead := True;
@@ -1071,7 +1083,7 @@ begin
           begin
             Saved := FCurrent;
             while FCurrent.Kind = tkNewLine do Advance;
-            if not ((FCurrent.Kind = tkIdentifier) and (LowerCase(FCurrent.Text) = 'else')) then
+            if not ((FCurrent.Kind = tkIdentifier) and BlockContWord(FCurrent.Text)) then
             begin
               FLookahead := FCurrent;
               FHasLookahead := True;
@@ -1086,7 +1098,7 @@ begin
             begin
               Saved := FCurrent;
               while FCurrent.Kind = tkNewLine do Advance;
-              if not ((FCurrent.Kind = tkIdentifier) and (LowerCase(FCurrent.Text) = 'else')) then
+              if not ((FCurrent.Kind = tkIdentifier) and BlockContWord(FCurrent.Text)) then
               begin
                 FLookahead := FCurrent;
                 FHasLookahead := True;

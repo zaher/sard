@@ -97,6 +97,7 @@ begin
   RegisterBuiltin('break',     @BuiltInBreak);
   RegisterBuiltin('continue',  @BuiltInContinue);
   RegisterBuiltin('exit',      @BuiltInExit);
+  RegisterBuiltin('try',       @BuiltInTry);
   RegisterBuiltin('len',       @BuiltInLen);
   RegisterBuiltin('type',      @BuiltInType);
   RegisterBuiltin('now',       @BuiltInNow);

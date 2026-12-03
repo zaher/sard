@@ -49,8 +49,10 @@ begin
       Result.Release;
     Result := EvalNode(Runtime, Node.Children[I], Scope);
     { Implicit call: a bare identifier statement that resolves to a callable
-      object is invoked with no arguments (Grammar.md §4.7). }
-    if (Node.Children[I].Kind = nkIdentifier) and (Result <> nil) and Result.Callable then
+      object is invoked with no arguments (Grammar.md §4.7). A nil child is a
+      detached node (EvalNode returns null for it) and is never callable. }
+    if (Node.Children[I] <> nil) and (Node.Children[I].Kind = nkIdentifier) and
+       (Result <> nil) and Result.Callable then
     begin
       Called := InvokeImplicitCall(Runtime, Result, Scope, nil);
       Result.Release;

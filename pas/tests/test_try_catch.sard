@@ -1,0 +1,62 @@
+// try / catch error handling.
+// Happy path: no error, catch is skipped.
+try {
+    print("fine")
+} catch (e) {
+    print("NOT this")
+}
+
+// Catch a runtime error and read its message.
+try {
+    o = ~nosuch_proto_here
+} catch (err) {
+    print("caught:", err)
+}
+
+// A bare catch (no parameter) still handles the error.
+try {
+    q = ~also_missing
+} catch {
+    print("handled")
+}
+
+// Without a catch block the error would propagate; here we catch it.
+ok = false
+try {
+    w = ~still_missing
+} catch (e) {
+    ok = true
+}
+print("ok:", ok)
+
+// Nested try: error raised inside a catch propagates to the outer catch.
+try {
+    try {
+        a = ~proto_a
+    } catch (inner) {
+        b = ~proto_b
+    }
+} catch (outer) {
+    print("outer:", outer)
+}
+
+// catch parameters are scoped to the catch block.
+print("inner after:", inner)
+
+// break passes through try (it is loop control, not an error).
+i = 0
+loop (5) {
+    i = i + 1
+    try {
+        if (i = 3) { break }
+    } catch (e) {
+        print("err", e)
+    }
+}
+print("i:", i)
+
+// try/catch produces a block value.
+v = try { = 7 } catch (e) { = 0 }
+print("v:", v)
+w = try { c = ~proto_c } catch (e) { = 0 }
+print("w:", w)

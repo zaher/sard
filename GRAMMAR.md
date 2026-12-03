@@ -778,7 +778,7 @@ print(greet(greeting: "Hey", name: "Ann")) // Hey, Ann
 **Postfix Chain Rules:**
 - `postfix-access` (member/index) and `postfix-call` (argument list with optional block, or named block) are non-terminal links — further postfix operations may follow.
 - `postfix-final` (`%`, `++`, `--`) are **terminal operations** — no further postfix links may follow them.
-- `block` as a postfix link is non-terminal if followed by a named block continuation (e.g., `else`). Newlines between the closing `}` and the continuation keyword are ignored.
+- `block` as a postfix link is non-terminal if followed by a named block continuation (`else`, `catch`). Newlines between the closing `}` and a continuation keyword are ignored; any other identifier after a `}` starts a new statement.
 - At most one `argument-list` is allowed per postfix chain (no call chaining like `func()()`).
 - Named blocks can only follow an `argument-list`, an anonymous `block`, or another named block (enforced semantically, not by EBNF). The named block keyword and its opening `{` may be separated by newlines.
 
@@ -811,7 +811,7 @@ A callable is only auto-invoked when it is used as a value. When it appears as t
   - An anonymous block (which follows an argument list): `if (cond) { ... } else { ... }`
   - Another named block (chaining)
   - A bare callee expression as the first postfix link — `namespace utils { ... }`, `extend utils { ... }` (the namespace builtins, section 6.1); the block must open on the same line as the name
-- Newlines are ignored around named block keywords: they may appear before the keyword (after the previous block's `}`) and between the keyword and its opening `{`.
+- Newlines are ignored around the continuation keywords `else` and `catch`: they may appear before the keyword (after the previous block's `}`) and between the keyword and its opening `{`. Other named blocks must start on the same line as the construct they follow.
 
 **`else if` Chains:**
 
@@ -1777,6 +1777,7 @@ The following are callable objects provided by the runtime:
 | `break` | Terminates the nearest enclosing `while`, `loop`, or `for` (not reserved) |
 | `continue` | Skips the rest of the current loop iteration and starts the next one (not reserved) |
 | `exit` | Exits the current callable with an optional return value (not reserved) |
+| `try` | Runs a block; a runtime error is handled by the optional named `catch` block (section 9.4) |
 | `len` | Returns the length of an array or string |
 | `type` | Returns the type name of a value as a string (`none`, `integer`, `number`, `string`, `boolean`, `color`, `currency`, `date`, `array`, `object`) |
 | `now` | Returns the current date/time as a `date` value |
@@ -1982,7 +1983,7 @@ while (n < 10) {
 
 **Style Note:** Control flow statements ending with a `}` block conventionally omit the trailing semicolon — the closing brace visually terminates the statement. The grammar accepts semicolons after all statements, but they are typically omitted for readability when a block concludes the statement.
 
-**Block Continuation Rule:** When a `}` is followed by specific continuation tokens (like `else`), parsing continues. Otherwise, the statement implicitly terminates:
+**Block Continuation Rule:** When a `}` is followed by a continuation token (`else`, `catch`), parsing continues. Otherwise, the statement implicitly terminates:
 
 ```sard
 // Block visually terminates - no semicolon needed (but allowed)
@@ -2215,6 +2216,36 @@ print(void_callable()) // none
 - Since `exit` is a callable object, it can be shadowed by a local declaration or assigned to a variable
 
 **Note:** `exit` is distinct from the bare `= value` block return statement (§5.4). The block return sets the block's eventual value but does not terminate execution, whereas `exit` immediately returns from the enclosing callable.
+
+#### `try` / `catch`
+
+`try` is a built-in callable object that runs a block and handles runtime errors raised inside it.
+
+```sard
+try {
+    o = ~missing_proto       // raises an error
+    print("not reached")
+} catch (e) {
+    print("caught:", e)      // e is the error message, a string
+}
+```
+
+**Behavior:**
+- `try` takes one anonymous block (the body) and an optional named `catch` block
+- `catch(e)` may bind its error to one parameter; the name is scoped to the catch block only and holds the error message as a `string`. A bare `catch { ... }` handles the error without a name
+- When the body completes without an error the catch block is skipped
+- When an error is raised and there is no catch block, it propagates out of the `try` (to an enclosing `try`, or to the host at the top level)
+- An error raised inside a catch block likewise propagates out of the whole `try`
+- Every runtime error can be caught: undefined prototypes, non-callable calls, `len` on a number, and so on. Parse-time errors happen before execution and are not caught
+- `break` and `continue` are loop control, not errors — they pass through `try` untouched and reach the enclosing loop
+- `try` is an expression like any block: it evaluates to the body's value when no error occurred, or to the catch block's value when one did
+
+```sard
+v = try { = 7 } catch (e) { = 0 }        // 7  (no error)
+w = try { o = ~missing } catch (e) { = 0 } // 0 (error, catch value)
+```
+
+**Note:** `try`/`catch` uses the ordinary named-block mechanism — `catch(e) { ... }` is a named block attached to the `try` call, which is why the newline before `catch` is ignored like the newline before `else`.
 
 ### 9.5 Length Function
 

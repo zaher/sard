@@ -29,6 +29,7 @@ function BuiltInSleep(Interp: TObject; Scope: TSardValue; Args: TSardValueArray;
 function BuiltInClock(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
 function BuiltInNamespace(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
 function BuiltInExtend(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
+function BuiltInTry(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
 
 implementation
 function BuiltInPrint(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
@@ -778,6 +779,118 @@ end;
 function BuiltInExtend(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
 begin
   Result := RunNamespaceBlock(Interp, Scope, Args, Blocks, True);
+end;
+
+{ try / catch: run the try block; when it raises a runtime error the message
+  becomes a string value bound to the catch parameter and the catch block
+  runs. Without a catch block the error propagates. break/continue are loop
+  control, not errors, and pass straight through. }
+function BuiltInTry(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
+var
+  I, ArgIdx: Integer;
+  BlockNode: TASTNode;
+  TryBlock, CatchBlock, ArgListNode: TASTNode;
+  InterpObj: TSardRuntime;
+  Ret: TSardValue;
+  ErrMsg, ParamName: string;
+  Caught: Boolean;
+  CatchScope, ErrVal: TSardValue;
+begin
+  InterpObj := TSardRuntime(Interp);
+  TryBlock := nil;
+  CatchBlock := nil;
+  if Blocks <> nil then
+  begin
+    for I := 0 to Blocks.ChildCount - 1 do
+    begin
+      BlockNode := Blocks.Children[I];
+      if BlockNode.Name = '' then
+        TryBlock := BlockNode
+      else if LowerCase(BlockNode.Name) = 'catch' then
+        CatchBlock := BlockNode;
+    end;
+  end;
+  if TryBlock = nil then
+    raise ESardError.Create('try requires a block');
+
+  Caught := False;
+  ErrMsg := '';
+  Result := nil;
+  try
+    Result := InterpObj.ExecuteBlock(TryBlock, Scope);
+    if Result = nil then
+      Result := InterpObj.NewValue;
+  except
+    on E: ESardError do
+    begin
+      if CatchBlock = nil then
+        raise;
+      ErrMsg := E.Message;
+      Caught := True;
+    end;
+  end;
+
+  if Caught then
+  begin
+    { Named block argument list: catch(e) binds e; a bare catch block has
+      no name. The parser appends the args node after the block's
+      statements, so scan all children for it. }
+    ParamName := '';
+    for I := 0 to CatchBlock.ChildCount - 1 do
+    begin
+      ArgListNode := CatchBlock.Children[I];
+      if (ArgListNode <> nil) and (ArgListNode.Name = 'args') and
+         (ArgListNode.ChildCount > 0) and (ArgListNode.Children[0] <> nil) and
+         (ArgListNode.Children[0].Kind = nkIdentifier) then
+      begin
+        ParamName := ArgListNode.Children[0].Name;
+        Break;
+      end;
+    end;
+    CatchScope := InterpObj.NewScope(Scope);
+    try
+      ErrVal := InterpObj.NewValue;
+      ErrVal.Kind := vkString;
+      ErrVal.StrValue := ErrMsg;
+      try
+        if ParamName <> '' then
+          CatchScope.SetMember(ParamName, ErrVal);
+        { Detach the args node so it is not evaluated as a trailing
+          statement of the catch body (its value would become the block
+          result). Restore right after. }
+        ArgIdx := -1;
+        ArgListNode := nil;
+        for I := 0 to CatchBlock.ChildCount - 1 do
+          if (CatchBlock.Children[I] <> nil) and
+             (CatchBlock.Children[I].Name = 'args') then
+          begin
+            ArgIdx := I;
+            ArgListNode := CatchBlock.Children[I];
+            Break;
+          end;
+        if ArgIdx >= 0 then
+          CatchBlock.Children[ArgIdx] := nil;
+        try
+          Ret := InterpObj.ExecuteBlock(CatchBlock, CatchScope);
+        finally
+          if ArgIdx >= 0 then
+            CatchBlock.Children[ArgIdx] := ArgListNode;
+        end;
+        if Ret <> nil then
+        begin
+          if Result <> nil then
+            Result.Release;
+          Result := Ret;
+        end;
+      finally
+        ErrVal.Release;
+      end;
+    finally
+      CatchScope.Release;
+    end;
+  end;
+  if Result = nil then
+    Result := InterpObj.NewValue;
 end;
 
 end.

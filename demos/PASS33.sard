@@ -1,0 +1,13 @@
+// try/catch error handling
+try {
+    print("running")          // running
+} catch (e) {
+    print("not reached")
+}
+
+try {
+    o = ~undefined_proto      // raises
+    print("not reached")
+} catch (err) {
+    print("caught:", err)     // caught: Undefined prototype: undefined_proto
+}
