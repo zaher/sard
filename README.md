@@ -39,6 +39,21 @@ Sard is not trying to be a generic "everyone" language — it is a BASIC/Pascal-
 - **Date format**: Inline formatted date value `d = 0t2026_10_20` or `d = 0t20261020`
 - **Color format**: Inline formatted color value `c = #FFF0F0`
 
+## Running Sard
+
+```
+sard file.sard [args...]   run a script (extra parameters land in `args`)
+sard - [args...]           read one full script from standard input
+sard                       piped input runs as a script; otherwise REPL
+sard -i                    force the interactive REPL
+```
+
+In the REPL, a buffer with unclosed brackets or strings (or ending in
+`else` / `catch` / `finally`) keeps reading continuation lines. A top-level
+`= value` prints the value; errors report and continue; `exit` or `quit`
+leaves. `import`/`run` resolve relative names against the current
+directory.
+
 ## Quick Start
 
 ```sard

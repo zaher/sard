@@ -32,10 +32,9 @@
 * String toolbox: `upper`, `lower`, `trim`, `split` (keeps empty pieces), `join` (separator optional), `replace` (all occurrences; empty from = no-op), `find` (0-based, -1), `contains` (case-sensitive). Bad types raise catchable errors. See test_strings / PASS35 / ERR23.
 * String interpolation: `{expr}` in any string literal is evaluated per use and rendered like print; `{{`/`}}` give literal braces; empty/unparsable interpolation is a parse error; compiles to `concat(...)` (exposed builtin). PASS24/test_preprocessor updated to doubled braces. See test_interp / PASS36 / ERR24.
 * Ranges: `start..end` is a lowest-precedence operator building an inclusive integer `array`; in `for (a..b, v)` the loop steps the range directly without allocating. Integer bounds only (catchable error). See test_ranges / PASS37 / ERR25.
+* REPL / stdin: `sard -` or piped input runs stdin as one script; no arguments on a terminal starts a REPL (multi-line blocks via bracket tracking, `= value` echoes, `exit`/`quit` leaves); `sard -i` forces the REPL. Console host only, no language change.
 
 ## TODO
-
-* REPL mode (no file argument) and stdin scripting (`sard -` or piped input)
 * try/finally (after try/catch)
 
 ## Later - external addon (kept out of core for sandboxing)
