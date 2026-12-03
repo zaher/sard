@@ -29,9 +29,10 @@
 * args / argv: program parameters (after the script file) as a string array in the root scope; `argv` aliases `args`; empty array by default, hosts set them via `TInterpreter.SetProgramArgs`. See test_args / PASS32.
 * try / catch: `try { ... } catch(e) { ... }` — plain named-block syntax; the catch parameter receives the error message as a string and is scoped to the catch block; without a catch the error propagates; break/continue pass through; `try` evaluates to the executed block's value. Parser: newlines before the continuation words `else`/`catch`/`finally` are swallowed. See test_try_catch / PASS33 / ERR21.
 * import / run: `import("f.sard")` loads + runs a file once in the root scope (path marked before the run, so cycles terminate; repeated import returns none); `run("f.sard")` executes the file every call in a fresh root-fallback scope; both return the file's last-statement value and raise a catchable error for missing files. Relative names resolve against `TInterpreter.ScriptDir` (the console sets it to the script's folder), then the current directory. See test_import / PASS34 / ERR22.
+* String toolbox: `upper`, `lower`, `trim`, `split` (keeps empty pieces), `join` (separator optional), `replace` (all occurrences; empty from = no-op), `find` (0-based, -1), `contains` (case-sensitive). Bad types raise catchable errors. See test_strings / PASS35 / ERR23.
 
 ## TODO
-* String toolbox: upper, lower, trim, split, join, replace, find, contains
+
 * String interpolation: `"Hello, {name}"` with `{{`/`}}` escapes
 * Ranges for `for`: `for (1..10, i)`
 * REPL mode (no file argument) and stdin scripting (`sard -` or piped input)

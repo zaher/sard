@@ -608,6 +608,9 @@ Both forms also accept parentheses: `break()` and `continue()`. They affect only
 | `args` / `argv` | Command-line parameters after the script file, as a string array |
 | `import` | Load and run a script file once; its definitions stay available |
 | `run` | Execute a script file in a fresh scope, every call |
+| `upper` / `lower` / `trim` | Case conversion, whitespace trim |
+| `split` / `join` | String <-> array on a separator |
+| `replace` / `find` / `contains` | Substring replace, 0-based index (-1 = absent), substring test |
 | `now` | Current date/time as `date` |
 | `timestamp` | Current Unix timestamp as `integer` |
 | `namespace` / `extend` | Create / grow a namespace object with a named block |

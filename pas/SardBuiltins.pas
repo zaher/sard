@@ -32,6 +32,14 @@ function BuiltInExtend(Interp: TObject; Scope: TSardValue; Args: TSardValueArray
 function BuiltInTry(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
 function BuiltInImport(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
 function BuiltInRun(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
+function BuiltInUpper(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
+function BuiltInLower(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
+function BuiltInTrim(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
+function BuiltInSplit(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
+function BuiltInJoin(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
+function BuiltInReplace(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
+function BuiltInFind(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
+function BuiltInContains(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
 
 implementation
 function BuiltInPrint(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
@@ -931,6 +939,151 @@ begin
   finally
     RunScope.Release;
   end;
+end;
+
+{ String toolbox ------------------------------------------------------------ }
+
+{ Shared: require Args[0] to be a string and return it. }
+function StrToolArg(InterpObj: TSardRuntime; Args: TSardValueArray;
+  ArgIndex: Integer; const Name: string): string;
+begin
+  if (Length(Args) <= ArgIndex) or (Args[ArgIndex] = nil) or
+     (Args[ArgIndex].Kind <> vkString) then
+    raise ESardError.Create(Name + ' requires string arguments');
+  Result := Args[ArgIndex].StrValue;
+end;
+
+function NewString(InterpObj: TSardRuntime; const S: string): TSardValue;
+begin
+  Result := InterpObj.NewValue;
+  Result.Kind := vkString;
+  Result.StrValue := S;
+end;
+
+function BuiltInUpper(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
+var
+  InterpObj: TSardRuntime;
+begin
+  InterpObj := TSardRuntime(Interp);
+  Result := NewString(InterpObj, UpperCase(StrToolArg(InterpObj, Args, 0, 'upper')));
+end;
+
+function BuiltInLower(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
+var
+  InterpObj: TSardRuntime;
+begin
+  InterpObj := TSardRuntime(Interp);
+  Result := NewString(InterpObj, LowerCase(StrToolArg(InterpObj, Args, 0, 'lower')));
+end;
+
+function BuiltInTrim(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
+var
+  InterpObj: TSardRuntime;
+begin
+  InterpObj := TSardRuntime(Interp);
+  Result := NewString(InterpObj, Trim(StrToolArg(InterpObj, Args, 0, 'trim')));
+end;
+
+{ split(s, sep) - array of the pieces between separator occurrences.
+  Empty pieces are kept, so round-tripping with join works. }
+function BuiltInSplit(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
+var
+  InterpObj: TSardRuntime;
+  S, Sep: string;
+  Start, P: Integer;
+  Arr: TSardValue;
+begin
+  InterpObj := TSardRuntime(Interp);
+  S := StrToolArg(InterpObj, Args, 0, 'split');
+  Sep := StrToolArg(InterpObj, Args, 1, 'split');
+  if Sep = '' then
+    raise ESardError.Create('split separator must not be empty');
+  Arr := InterpObj.NewValue;
+  Arr.Kind := vkArray;
+  Start := 1;
+  while True do
+  begin
+    P := Pos(Sep, S, Start);
+    if P = 0 then
+    begin
+      Arr.ArrayItems.Add(NewString(InterpObj, Copy(S, Start, Length(S))));
+      Break;
+    end;
+    Arr.ArrayItems.Add(NewString(InterpObj, Copy(S, Start, P - Start)));
+    Start := P + Length(Sep);
+  end;
+  { ArrayItems owns the creation references. }
+  Result := Arr;
+end;
+
+{ join(arr, sep) - elements rendered with AsString, separated by sep
+  (default: none). }
+function BuiltInJoin(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
+var
+  InterpObj: TSardRuntime;
+  I: Integer;
+  Sep: string;
+  S: string;
+  V: TSardValue;
+begin
+  InterpObj := TSardRuntime(Interp);
+  if (Length(Args) < 1) or (Args[0] = nil) or (Args[0].Kind <> vkArray) then
+    raise ESardError.Create('join requires an array argument');
+  Sep := '';
+  if Length(Args) > 1 then
+    Sep := StrToolArg(InterpObj, Args, 1, 'join');
+  S := '';
+  for I := 0 to Args[0].ArrayItems.Count - 1 do
+  begin
+    if I > 0 then
+      S := S + Sep;
+    V := TSardValue(Args[0].ArrayItems[I]);
+    S := S + V.AsString;
+  end;
+  Result := NewString(InterpObj, S);
+end;
+
+{ replace(s, from, to) - every occurrence of FROM in S becomes TO.
+  An empty FROM matches nothing and returns S. }
+function BuiltInReplace(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
+var
+  InterpObj: TSardRuntime;
+  S, FromS, ToS: string;
+begin
+  InterpObj := TSardRuntime(Interp);
+  S := StrToolArg(InterpObj, Args, 0, 'replace');
+  FromS := StrToolArg(InterpObj, Args, 1, 'replace');
+  ToS := StrToolArg(InterpObj, Args, 2, 'replace');
+  if FromS = '' then
+    Result := NewString(InterpObj, S)
+  else
+    Result := NewString(InterpObj, StringReplace(S, FromS, ToS, [rfReplaceAll]));
+end;
+
+{ find(s, sub) - 0-based index of the first occurrence, or -1. }
+function BuiltInFind(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
+var
+  InterpObj: TSardRuntime;
+  S, Sub: string;
+begin
+  InterpObj := TSardRuntime(Interp);
+  S := StrToolArg(InterpObj, Args, 0, 'find');
+  Sub := StrToolArg(InterpObj, Args, 1, 'find');
+  Result := InterpObj.NewValue;
+  Result.Kind := vkInteger;
+  Result.IntValue := Pos(Sub, S) - 1;
+end;
+
+{ contains(s, sub) - true when SUB occurs in S. }
+function BuiltInContains(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
+var
+  InterpObj: TSardRuntime;
+  S, Sub: string;
+begin
+  InterpObj := TSardRuntime(Interp);
+  S := StrToolArg(InterpObj, Args, 0, 'contains');
+  Sub := StrToolArg(InterpObj, Args, 1, 'contains');
+  Result := BooleanValue(Pos(Sub, S) > 0);
 end;
 
 end.

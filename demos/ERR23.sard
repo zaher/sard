@@ -1,0 +1,3 @@
+// split needs a separator
+// ERROR: split requires string arguments
+print(split("abc"))

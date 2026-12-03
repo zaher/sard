@@ -1778,8 +1778,15 @@ The following are callable objects provided by the runtime:
 | `continue` | Skips the rest of the current loop iteration and starts the next one (not reserved) |
 | `exit` | Exits the current callable with an optional return value (not reserved) |
 | `try` | Runs a block; a runtime error is handled by the optional named `catch` block (section 9.4) |
-| `import` | Loads, parses and runs a script file once; its definitions stay in the root scope (section 9.11) |
-| `run` | Executes a script file in a fresh scope, every call (section 9.11) |
+| `import` | Load and run a script file once; its definitions stay in the root scope (section 9.11) |
+| `run` | Execute a script file in a fresh scope, every call (section 9.11) |
+| `upper` / `lower` | Uppercase / lowercase copy of a string (section 9.12) |
+| `trim` | String with leading and trailing whitespace removed (section 9.12) |
+| `split` | Split a string on a separator into an array (section 9.12) |
+| `join` | Join an array's elements with a separator into a string (section 9.12) |
+| `replace` | Replace every occurrence of a substring (section 9.12) |
+| `find` | 0-based index of the first substring match, or -1 (section 9.12) |
+| `contains` | Whether a substring occurs in a string (section 9.12) |
 | `len` | Returns the length of an array or string |
 | `type` | Returns the type name of a value as a string (`none`, `integer`, `number`, `string`, `boolean`, `color`, `currency`, `date`, `array`, `object`) |
 | `now` | Returns the current date/time as a `date` value |
@@ -2424,6 +2431,32 @@ import("greet_lib.sard")       // no-op, already loaded
 print(greet("world"))          // Hello, world
 
 n = run("one_shot.sard")       // executes now, keeps no definitions
+```
+
+### 9.12 String Toolbox
+
+String builtins — all take and return Sard values directly; matching is
+case-sensitive.
+
+| Call | Result |
+|------|--------|
+| `upper(s)` / `lower(s)` | `s` converted to upper / lowercase |
+| `trim(s)` | `s` with leading and trailing whitespace removed |
+| `split(s, sep)` | `array` of the pieces of `s` between occurrences of `sep` (empty pieces kept; `sep` must not be empty) |
+| `join(arr, sep)` | `array` elements rendered as text and glued with `sep` (default: nothing between) |
+| `replace(s, from, to)` | `s` with every `from` replaced by `to` (empty `from` matches nothing) |
+| `find(s, sub)` | `integer` index of the first `sub` in `s`, `0`-based, or `-1` |
+| `contains(s, sub)` | `boolean` — whether `sub` occurs in `s` |
+
+```sard
+parts = split("one,two,three", ",")   // ["one", "two", "three"]
+print(len(parts))                     // 3
+print(join(parts, " | "))             // one | two | three
+print(upper("sard"))                  // SARD
+print(trim("  hi  "))                 // hi
+print(replace("a-b-c", "-", "+"))     // a+b+c
+print(find("hello", "ll"))            // 2
+print(contains("hello", "ell"))       // true
 ```
 
 ---

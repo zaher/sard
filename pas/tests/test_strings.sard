@@ -1,0 +1,31 @@
+// String toolbox.
+print(upper("hello"))               // HELLO
+print(lower("HeLLo"))               // hello
+print(trim("  padded  "))           // padded
+
+// split keeps empty pieces, join round-trips.
+parts = split("a,,b", ",")
+print(len(parts))                   // 3
+print(join(parts, "-"))             // a--b
+print(join([1, 2, 3], ", "))        // 1, 2, 3
+print(join([], "|"))                // (empty line)
+
+print(replace("banana", "an", "AN"))   // bANANa
+print(replace("abc", "", "X"))         // abc (empty from matches nothing)
+
+print(find("hello", "ll"))          // 2 (0-based)
+print(find("hello", "z"))           // -1
+print(contains("hello", "ell"))     // true
+print(contains("hello", "EL"))      // false (case-sensitive)
+
+// errors are catchable
+try {
+    print(upper(5))
+} catch (e) {
+    print("caught:", e)             // upper requires string arguments
+}
+try {
+    print(split("a", ""))
+} catch (e) {
+    print("caught:", e)             // split separator must not be empty
+}

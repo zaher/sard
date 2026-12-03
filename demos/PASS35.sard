@@ -1,0 +1,9 @@
+// String toolbox
+words = split("one,two,three", ",")
+print(len(words))              // 3
+print(join(words, " | "))      // one | two | three
+print(upper("sard"))           // SARD
+print(trim("  hi  "))          // hi
+print(replace("a-b-c", "-", "+"))  // a+b+c
+print(find("hello", "lo"))     // 3
+print(contains("hello", "ell"))   // true

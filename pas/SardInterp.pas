@@ -120,6 +120,14 @@ begin
   RegisterBuiltin('extend',    @BuiltInExtend);
   RegisterBuiltin('import',    @BuiltInImport);
   RegisterBuiltin('run',       @BuiltInRun);
+  RegisterBuiltin('upper',     @BuiltInUpper);
+  RegisterBuiltin('lower',     @BuiltInLower);
+  RegisterBuiltin('trim',      @BuiltInTrim);
+  RegisterBuiltin('split',     @BuiltInSplit);
+  RegisterBuiltin('join',      @BuiltInJoin);
+  RegisterBuiltin('replace',   @BuiltInReplace);
+  RegisterBuiltin('find',      @BuiltInFind);
+  RegisterBuiltin('contains',  @BuiltInContains);
 
   { Program parameters: embedded hosts replace these via SetProgramArgs. }
   InitProgramArgs;
