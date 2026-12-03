@@ -16,9 +16,13 @@
 
 * Date operators Print(0t2026_10_10 - 0t2026_10_11)
 * Functions in core (Timestamp: Integer, Time, Format)
+* Compare = is compare type and value like === in js
+* # as color and leave it as consts, maybe or extend class
 
 * constructors, destructors
 * Named params
 * Overloaded params
 * Namespace, extend namespace
 * Inherited object/extend
+*
+* Continue (while, for, loop)

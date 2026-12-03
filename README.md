@@ -5,12 +5,20 @@
 ## Goal
 
 I created Sard to teach my kids how to code.
+
 In the 8-bit era, BASIC on machines like the C64, ZX Spectrum, and MSX wasn't just a language—it was a complete platform.
+
 You had instant access to a Console, a Canvas, and Sound.
+
 Today, no modern language offers this all-in-one experience.
+
 Retro alternatives merely emulate old hardware limitations, while modern languages require complex setups just to draw a pixel.
+
 Worse, beginners constantly trip over syntax friction: case sensitivity, strict whitespace (Tabs), confusing comparisons (==), and missing semicolons.
+
 Sard bridges the gap: the instant, multimedia-rich fun of classic BASIC, combined with a forgiving, modern syntax designed for beginners.
+
+It will be used in project https://github.com/parmaja/tyro
 
 ## Overview
 
@@ -20,14 +28,16 @@ Sard is not trying to be a generic "everyone" language — it is a BASIC/Pascal-
 
 ### Key Characteristics
 
-- **Gradual Typing**: Untyped variables for flexibility (`x = 10`) or typed variables for safety (`x : integer = 10`)
-- **Everything is an Object**: No functions, only callable objects; no reserved words beyond built-in type names
-- **Expression-Oriented**: Every block evaluates to a value; blocks are expressions, not just statements
 - **Unicode-Aware**: Full Unicode support in identifiers and strings
-- **Financial Precision**: Built-in `currency` type with 6 decimal places and accountant calculator mode
+- **Financial Precision**: Built-in `currency` type with 6 decimal places `balance = $1000`, and accountant calculator mode using % percent operator
+- **Case-insensitive** Reserved words and Identifiers
+- **Gradual Typing**: Untyped variables for flexibility (`x = 10`) or typed variables for safety (`x : integer = 10`)
+- **Everything is an Object**: No functions, only callable objects/(named blocks)
+- **Expression-Oriented**: Every block evaluates to a value; blocks are expressions, not just statements
 - **No Global Scope**: Lexical parent-chain scoping
 - **Pascal-Style Casts**: Convert values with `integer(x)`, `number(x)`, `string(x)`, etc.
-- **Date format**: d = 0t2026_10_20
+- **Date format**: Inline formatted date value `d = 0t2026_10_20` or `d = 0t20261020`
+- **Color format**: Inline formatted color value `c = #FFF0F0`
 
 ## Quick Start
 
