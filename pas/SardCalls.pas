@@ -678,6 +678,7 @@ var
   Owner: TSardValue;
   Name: string;
   Index: Integer;
+  Key: string;
   IsIndexed: Boolean;
   OwnerOwned: Boolean;
   Existing: TSardValue;
@@ -723,13 +724,16 @@ begin
   end
   else if Node.Left.Kind = nkIndexAccess then
   begin
-    if not EvalLValue(Runtime, Node.Left, Scope, Owner, Name, Index, IsIndexed, OwnerOwned, Existing) then
+    if not EvalLValue(Runtime, Node.Left, Scope, Owner, Name, Index, IsIndexed, OwnerOwned, Existing, Key) then
       raise ESardError.Create('Invalid reference target');
     try
       if not IsIndexed then
         raise ESardError.Create('Reference target not indexed');
       Arr := Owner;
-      Result := GetArrayElement(Arr, Index);
+      if Arr.Kind = vkDictionary then
+        Result := GetDictValue(Arr, Key)
+      else
+        Result := GetArrayElement(Arr, Index);
       Result.AddRef;
     finally
       if OwnerOwned then Owner.Release;

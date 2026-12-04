@@ -1,0 +1,16 @@
+// Dictionary: string keys are case-insensitive, so lookups are hash based
+// instead of scanning an array of records/objects.
+d = ["Name": "Sard", "Age": 12]
+print(d["name"], d["AGE"])            // Sard 12
+
+d["City"] = "Cairo"
+print(len(d), type(d))                // 3 dictionary
+print(d["missing"])                   // none
+print(d)                              // {age: 12, city: Cairo, name: Sard}
+
+e = dict()
+e["X"] = 1
+e["x"] = 2                            // same key, replaces the first value
+print(len(e), e["x"])                 // 1 2
+
+for(d, v) { print(v) }                // 12, Cairo, Sard (sorted keys)

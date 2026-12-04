@@ -7,7 +7,7 @@ unit SardBuiltins;
 interface
 
 uses
-  SysUtils, DateUtils,
+  SysUtils, Classes, DateUtils,
   {$ifndef fpc}
   Windows,
   {$endif}
@@ -21,6 +21,7 @@ function BuiltInFor(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; B
 function BuiltInBreak(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
 function BuiltInContinue(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
 function BuiltInExit(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
+function BuiltInDict(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
 function BuiltInLen(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
 function BuiltInType(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
 function BuiltInNow(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
@@ -428,8 +429,10 @@ var
   RangeNode: TASTNode;
   LoVal, HiVal: TSardValue;
   LoI, HiI, Cur: Int64;
-  VarName: string;
-  ElemValue: TSardValue;
+  VarName, KeyName: string;
+  ElemValue, DictValue: TSardValue;
+  DictKeys: TStringList;
+  Pair: TSardValuePair;
   Ch: Char;
   LenValue: Integer;
   StrValue: string;
@@ -587,6 +590,48 @@ begin
         NewScopeObj.Release;
       end;
     end
+    else if Container.Kind = vkDictionary then
+    begin
+      { Dictionaries have no stable order; sort keys so iteration is
+        deterministic (alphabetical, matching AsString). }
+      DictKeys := TStringList.Create;
+      try
+        DictKeys.Sorted := True;
+        for Pair in Container.Members do
+          DictKeys.Add(Pair.Key);
+        NewScopeObj := InterpObj.NewScope(Scope);
+        try
+          for I := 0 to DictKeys.Count - 1 do
+          begin
+            KeyName := DictKeys[I];
+            DictValue := TSardValue(Container.Members[KeyName]);
+            if DictValue = nil then
+            begin
+              DictValue := InterpObj.NewValue;
+              DictValue.Kind := vkNull;
+            end
+            else if IsImmutableKind(DictValue.Kind) then
+              DictValue.AddRef
+            else
+              DictValue := DictValue.Clone(True);
+            try
+              NewScopeObj.ClearMembers;
+              NewScopeObj.SetMember(VarName, DictValue);
+              ExecuteBody(NewScopeObj);
+              if BodyFinished then Break;
+              if InterpObj.ContinueDepth < LoopContinueDepth then
+                InterpObj.ContinueDepth := LoopContinueDepth;
+            finally
+              DictValue.Release;
+            end;
+          end;
+        finally
+          NewScopeObj.Release;
+        end;
+      finally
+        DictKeys.Free;
+      end;
+    end
     else if Container.Kind = vkString then
     begin
       StrValue := Container.StrValue;
@@ -615,7 +660,7 @@ begin
       end;
     end
     else
-      raise ESardError.CreateFmt('for requires an array or string, got %s', [Container.KindName]);
+      raise ESardError.CreateFmt('for requires an array, dictionary or string, got %s', [Container.KindName]);
   finally
     if ContainerOwn <> nil then
       ContainerOwn.Release;
@@ -669,6 +714,15 @@ begin
   Result := InterpObj.ExitValue.Clone(False);
 end;
 
+function BuiltInDict(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
+var
+  InterpObj: TSardRuntime;
+begin
+  InterpObj := TSardRuntime(Interp);
+  Result := InterpObj.NewValue;
+  Result.Kind := vkDictionary;
+end;
+
 function BuiltInLen(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
 var
   Arg: TSardValue;
@@ -682,12 +736,14 @@ begin
   Result.Kind := vkInteger;
   if Arg.Kind = vkArray then
     Result.IntValue := Arg.ArrayItems.Count
+  else if Arg.Kind = vkDictionary then
+    Result.IntValue := Arg.Members.Count
   else if Arg.Kind = vkString then
     Result.IntValue := Length(Arg.StrValue)
   else
   begin
     Result.Release;
-    raise ESardError.CreateFmt('len requires an array or string, got %s', [Arg.KindName]);
+    raise ESardError.CreateFmt('len requires an array, dictionary or string, got %s', [Arg.KindName]);
   end;
 end;
 

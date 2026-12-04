@@ -305,7 +305,8 @@ var
 begin
   N := LowerCase(Name);
   Result := (N = 'integer') or (N = 'number') or (N = 'string') or (N = 'boolean') or
-            (N = 'color') or (N = 'currency') or (N = 'array') or (N = 'object');
+            (N = 'color') or (N = 'currency') or (N = 'array') or
+            (N = 'dictionary') or (N = 'object');
 end;
 
 { Identifiers that may start a named block on the line AFTER the closing
@@ -704,25 +705,61 @@ end;
 
 function TParser.ParseArrayLiteral: TASTNode;
 var
-  Node: TASTNode;
+  Node, KeyNode: TASTNode;
 begin
   Result := NewNode(nkArray);
   Expect(tkLBracket);
   while FCurrent.Kind = tkNewLine do Advance;
+
+  { [:] is the empty dictionary literal. }
+  if FCurrent.Kind = tkColon then
+  begin
+    Advance;
+    while FCurrent.Kind = tkNewLine do Advance;
+    Expect(tkRBracket);
+    Result.Kind := nkDictionary;
+    Exit;
+  end;
+
   if FCurrent.Kind <> tkRBracket then
   begin
     Result.AddChild(ParseExpression);
-    while (FCurrent.Kind = tkComma) or (FCurrent.Kind = tkNewLine) do
+    if FCurrent.Kind = tkColon then
     begin
+      { Dictionary literal: children alternate key, value, key, value, ... }
+      Result.Kind := nkDictionary;
       Advance;
       while FCurrent.Kind = tkNewLine do Advance;
-      if FCurrent.Kind = tkRBracket then Break;
       Result.AddChild(ParseExpression);
+      while (FCurrent.Kind = tkComma) or (FCurrent.Kind = tkNewLine) do
+      begin
+        Advance;
+        while FCurrent.Kind = tkNewLine do Advance;
+        if FCurrent.Kind = tkRBracket then Break;
+        KeyNode := ParseExpression;
+        if FCurrent.Kind <> tkColon then
+          raise MakeError('Expected ":" after dictionary key');
+        Advance;
+        while FCurrent.Kind = tkNewLine do Advance;
+        Result.AddChild(KeyNode);
+        Result.AddChild(ParseExpression);
+      end;
+    end
+    else
+    begin
+      while (FCurrent.Kind = tkComma) or (FCurrent.Kind = tkNewLine) do
+      begin
+        Advance;
+        while FCurrent.Kind = tkNewLine do Advance;
+        if FCurrent.Kind = tkRBracket then Break;
+        Result.AddChild(ParseExpression);
+      end;
     end;
   end;
   Expect(tkRBracket);
-  { Array multiplication: [expr] * n }
-  if FCurrent.Kind = tkStar then
+
+  { Array multiplication: [expr] * n (not valid for dictionaries) }
+  if (Result.Kind = nkArray) and (FCurrent.Kind = tkStar) then
   begin
     Advance;
     if FCurrent.Kind <> tkInteger then

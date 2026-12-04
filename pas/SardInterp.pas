@@ -112,6 +112,7 @@ begin
   RegisterBuiltin('continue',  @BuiltInContinue);
   RegisterBuiltin('exit',      @BuiltInExit);
   RegisterBuiltin('try',       @BuiltInTry);
+  RegisterBuiltin('dict',      @BuiltInDict);
   RegisterBuiltin('len',       @BuiltInLen);
   RegisterBuiltin('type',      @BuiltInType);
   RegisterBuiltin('now',       @BuiltInNow);

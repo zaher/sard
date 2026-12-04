@@ -318,6 +318,16 @@ begin
     Result.Kind := vkArray;
     Result := Value.Clone(True);
   end
+  else if S = 'dictionary' then
+  begin
+    if Value.Kind <> vkDictionary then
+    begin
+      Result.Release;
+      raise ESardError.CreateFmt('Cannot convert %s to dictionary', [Value.KindName]);
+    end;
+    Result.Free;
+    Result := Value.Clone(True);
+  end
   else if S = 'object' then
   begin
     if Value.Kind <> vkObject then
@@ -346,6 +356,7 @@ begin
     vkColor: Result := Value.ColorValue <> 0;
     vkCurrency: Result := Value.CurrencyValue <> 0;
     vkArray: Result := Value.ArrayItems.Count > 0;
+    vkDictionary: Result := Value.Members.Count > 0;
     vkObject: Result := True;
   else
     Result := False;
@@ -356,6 +367,7 @@ function ObjectsEqual(A, B: TSardValue): Boolean;
 var
   I: Integer;
   VA, VB: TSardValue;
+  Pair: TSardValuePair;
 begin
   if A.Kind <> B.Kind then
   begin
@@ -387,6 +399,17 @@ begin
             Result := False;
             Exit;
           end;
+        end;
+        Result := True;
+      end;
+    vkDictionary:
+      begin
+        Result := False;
+        if A.Members.Count <> B.Members.Count then Exit;
+        for Pair in A.Members do
+        begin
+          if not B.TryGetLocalMember(Pair.Key, VB) then Exit;
+          if not ObjectsEqual(Pair.Value, VB) then Exit;
         end;
         Result := True;
       end;

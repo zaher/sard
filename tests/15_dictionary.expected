@@ -1,0 +1,14 @@
+read Sard 12
+len 2 type dictionary
+missing none
+show {age: 12, name: Sard}
+added Cairo 3
+fold 1 2
+inc 3
+copy 3 99
+shared 7 7
+cast dictionary 3 Sard
+for 12
+for Cairo
+for Sard
+error Dictionary keys must be strings

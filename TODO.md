@@ -34,6 +34,7 @@
 * Ranges: `start..end` is a lowest-precedence operator building an inclusive integer `array`; in `for (a..b, v)` the loop steps the range directly without allocating. Integer bounds only (catchable error). See test_ranges / PASS37 / ERR25.
 * REPL / stdin: `sard -` or piped input runs stdin as one script; no arguments on a terminal starts a REPL (multi-line blocks via bracket tracking, `= value` echoes, `exit`/`quit` leaves); `sard -i` forces the REPL. Console host only, no language change.
 * try/finally: an optional `finally` block runs after the body (clean or handled) and right before any error propagates (from the body or catch); its value is discarded; it also runs when break/continue/return pass through. See test_try_finally / PASS38 / ERR26.
+* Dictionaries: `["key": value, ...]`, `[:]` and `dict()` build a hash-backed `dictionary` value; string keys are folded to lowercase so they are case-insensitive; `d[key]` read/write, `len`, `type`, `dictionary(x)` cast, and `for(d, v)` (alphabetical key order) are supported. Replaces linear scans over arrays of records/objects for keyed lookups. See test_dictionary / PASS39 / ERR27.
 
 ## TODO
 

@@ -72,6 +72,8 @@ Review the updated `.expected` files before committing them.
 - `13_integer_alias.sard` — uniquely owned and shared integer increment/update
 - `14_case_insensitive.sard` — identifiers, members, parameters, and namespaces
   resolve case-insensitively
+- `15_dictionary.sard` — dictionary literals, case-insensitive keys, `dict()`,
+  `len`, `type`, copy/share semantics, `for` iteration, and bad-key errors
 
 Keep these scripts deterministic: do not print `now`, `timestamp`, `clock`, or
 anything else that changes between runs.

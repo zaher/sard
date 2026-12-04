@@ -1,0 +1,36 @@
+// Dictionary: case-insensitive string keys, len/type, copy/share, iteration.
+d = ["Name": "Sard", "Age": 12]
+print("read", d["name"], d["AGE"])
+print("len", len(d), "type", type(d))
+print("missing", d["none"])
+print("show", d)
+
+d["City"] = "Cairo"
+print("added", d["CITY"], len(d))
+
+e = dict()
+e["X"] = 1
+e["x"] = 2
+print("fold", len(e), e["x"])
+
+e["x"]++
+print("inc", e["x"])
+
+copy = e
+copy["x"] = 99
+print("copy", e["x"], copy["x"])
+
+shared = @e
+shared["x"] = 7
+print("shared", e["x"], shared["x"])
+
+c = dictionary(d)
+print("cast", type(c), len(c), c["name"])
+
+for(d, v) { print("for", v) }
+
+try {
+    d[10] = 1
+} catch (err) {
+    print("error", err)
+}

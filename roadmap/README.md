@@ -240,6 +240,13 @@ Sard's dynamic object/callable model intact.
   host-registered builtin names are folded the same way at registration. This
   restores the documented case-insensitive language without folding strings on
   every member lookup.
+- Scripts can now use the built-in `dictionary` value (`["key": value]`,
+  `dict()`) for keyed lookups instead of scanning arrays of objects. Its keys
+  are folded to lowercase once by the same canonicalization used for
+  identifiers, so the language stays case-insensitive without folding strings
+  on every lookup. This is a language-level option for script authors; the
+  interpreter itself still keeps small ordered lists (parameters, overloads,
+  raw-argument indexes) as arrays because hashing them is slower.
 - A parameter name -> position dictionary was tried for named-argument binding
   and overload matching. It was dropped: real parameter lists are tiny, so a
   short linear scan is faster, and storing the index on every `TSardValue`

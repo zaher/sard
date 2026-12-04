@@ -486,6 +486,7 @@ y : my_module.point;
 | `currency` | Fixed-point decimal (64-bit, 6 fractional digits) | `$100`, `$99.99` |
 | `date` | Date/time value | `0t19711019`, `0t1971_10_19`, `0t1971_10_19_03_35_52`, `now()` |
 | `array` | Ordered collection | `[1, 2, 3]` |
+| `dictionary` | String-keyed hash collection | `["a": 1, "b": 2]`, `dict()` |
 | `object` | User-defined object | `~my_proto` |
 
 ### 3.4 Type Casting
@@ -496,7 +497,8 @@ Sard supports **Pascal-style type casting** using built-in type names as cast op
 type-cast            := type-name "(" expression ")"
 
 type-name            := "integer" | "number" | "string" | "boolean"
-                        | "color" | "currency" | "date" | "array" | "object"
+                        | "color" | "currency" | "date" | "array"
+                        | "dictionary" | "object"
 ```
 
 A type-cast expression converts the value of the inner expression to the named type. Type casts are parsed as **primary expressions** and can appear anywhere a primary expression is allowed, including nested casts and arbitrary expressions.
@@ -514,6 +516,7 @@ A type-cast expression converts the value of the inner expression to the named t
 | `integer` / `number` | `currency` | Fixed-point currency value |
 | `integer` | `color` | RGB value (`color(255)` → `#0000FF`) |
 | `array` | `array` | Copy of the array |
+| `dictionary` | `dictionary` | Copy of the dictionary |
 | `object` | `object` | Copy of the object |
 
 ```sard
@@ -929,6 +932,28 @@ extended = base + [1, 2]  // [0, 0, 0, 1, 2]
 - `+=` works as syntactic sugar for `arr = arr + [...]`
 - Both operands can be variables or array literals
 
+#### Dictionary Literals
+
+```
+dictionary-literal   := "[" dictionary-entry ("," dictionary-entry)* "]"
+                        | "[:" "]"
+dictionary-entry     := expression ":" expression
+```
+
+A literal is distinguished from an array literal by the `:` after the first
+element. Every key must evaluate to a string (a catchable error otherwise), and
+keys are folded to lowercase both when stored and when looked up, so dictionary
+names are **case-insensitive** like all other identifiers. Repeated keys replace
+earlier values. `dict()` creates an empty dictionary; `[:]` is the literal
+spelling of the same empty dictionary.
+
+```sard
+scores = ["Alice": 10, "Bob": 20]
+print(scores["alice"])       // 10 — case-insensitive key
+scores["CAROL"] = 30
+empty = dict()
+```
+
 ### 4.9 Array Indexing
 
 ```
@@ -940,6 +965,11 @@ nums = [10, 20, 30];
 first = nums[0];       // 10
 nums[1] = 99;          // update element
 ```
+
+The same syntax indexes dictionaries, except the index expression must be a
+string key. Reading a missing key yields `none`; assigning to a key creates or
+replaces the entry. Arrays use integer indices and raise an error when the index
+is out of bounds.
 
 > **Note:** `postfix` is the non-terminal from the EBNF summary that includes `primary` followed by any chain of member access, index, call, or block links (see Section 4.7).
 
@@ -1669,6 +1699,13 @@ nums = [10, 20];
 nums[0] = 100;    // nums is now [100, 20]
 ```
 
+**Dictionaries** are mutable, string-keyed collections stored in the same
+`SardObject` value kind. Keys are folded to lowercase on write and on read, so
+`d["Name"]` and `d["name"]` address the same entry. Like arrays, assigning a
+dictionary with `=` performs a deep copy; use `@` to share one dictionary
+between names. `len(d)` counts entries, `type(d)` returns `"dictionary"`, and
+`for(d, v)` iterates the values in alphabetical key order.
+
 ### 8.6 Constructors, Destructors, and `this`
 
 By convention (not keywords), two member names give an object lifecycle hooks:
@@ -1790,8 +1827,9 @@ The following are callable objects provided by the runtime:
 | `find` | 0-based index of the first substring match, or -1 (section 9.12) |
 | `contains` | Whether a substring occurs in a string (section 9.12) |
 | `concat` | Text form of all arguments joined together (section 9.13) |
-| `len` | Returns the length of an array or string |
-| `type` | Returns the type name of a value as a string (`none`, `integer`, `number`, `string`, `boolean`, `color`, `currency`, `date`, `array`, `object`) |
+| `dict` | Returns a new empty dictionary (section 4.8) |
+| `len` | Returns the number of elements of an array, characters of a string, or entries of a dictionary |
+| `type` | Returns the type name of a value as a string (`none`, `integer`, `number`, `string`, `boolean`, `color`, `currency`, `date`, `array`, `dictionary`, `object`) |
 | `now` | Returns the current date/time as a `date` value |
 | `timestamp` | Returns the current Unix timestamp as an `integer` |
 | `sleep` | Pauses execution for the specified number of milliseconds |

@@ -196,6 +196,7 @@ y = "test";          // Runtime error!
 | `currency` | Fixed-point 64-bit | `$99.99` |
 | `date` | Date/time value | `0t2024_01_15`, `now()` |
 | `array` | Ordered collection | `[1, 2, 3]` |
+| `dictionary` | Case-insensitive string-keyed collection | `["a": 1]`, `dict()` |
 | `object` | User-defined | `~proto` |
 
 ### Type Comparison
@@ -453,6 +454,25 @@ arr = arr + [30, 40];  // [10, 20, 30, 40]
 ```
 
 Array addition creates a new array; the original is not modified.
+
+## Dictionaries
+
+Dictionaries store values under string keys and look them up by hash instead of
+scanning an array. Keys are case-insensitive: `"Name"` and `"name"` are the
+same entry.
+
+```sard
+scores = ["Alice": 10, "Bob": 20]
+print(scores["alice"]);   // 10
+
+scores["CAROL"] = 30;     // add or replace an entry
+empty = dict();           // empty dictionary
+print(len(scores));       // 3
+print(type(scores));      // dictionary
+print(scores);            // {alice: 10, bob: 20, carol: 30}
+
+for(scores, value) { print(value) }   // 10, 20, 30 (alphabetical keys)
+```
 
 ## Object Model
 

@@ -1,0 +1,3 @@
+// Dictionary keys must be strings.
+d = ["a": 1]
+d[10] = 2                             // ERROR: dictionary keys must be strings

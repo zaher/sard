@@ -38,7 +38,7 @@ type
   TNodeKind = (
     nkLiteral, nkIdentifier,
     nkBinary, nkUnary, nkPrefixIncDec, nkPostfixIncDec,
-    nkBlock, nkArray,
+    nkBlock, nkArray, nkDictionary,
     nkAssign, nkDeclare, nkReturn,
     nkMemberAccess, nkIndexAccess, nkCall,
     nkObjectNew, nkObjectCopy, nkReference,
@@ -51,7 +51,7 @@ type
   { Runtime value kinds }
   TValueKind = (
     vkNull, vkInteger, vkNumber, vkString, vkBoolean,
-    vkColor, vkCurrency, vkDate, vkArray, vkObject, vkRawArg
+    vkColor, vkCurrency, vkDate, vkArray, vkDictionary, vkObject, vkRawArg
   );
 
   TASTNode = class;
@@ -373,6 +373,7 @@ begin
     nkDeclare: K := 'Declare';
     nkReturn: K := 'Return';
     nkArray: K := 'Array';
+    nkDictionary: K := 'Dictionary';
     nkObjectNew: K := 'ObjectNew';
     nkObjectCopy: K := 'ObjectCopy';
     nkReference: K := 'Reference';
@@ -732,6 +733,7 @@ begin
     vkCurrency: Result := 'currency';
     vkDate: Result := 'date';
     vkArray: Result := 'array';
+    vkDictionary: Result := 'dictionary';
     vkObject: Result := 'object';
     vkRawArg: Result := 'rawarg';
   else
@@ -761,6 +763,8 @@ var
   I: Integer;
   S: string;
   V: TSardValue;
+  Keys: TStringList;
+  Pair: TSardValuePair;
 begin
   case Kind of
     vkNull: Result := 'none';
@@ -790,6 +794,31 @@ begin
           end;
         end;
         S := S + ']';
+        Result := S;
+      end;
+    vkDictionary:
+      begin
+        { Sort the keys so printing a dictionary is deterministic. }
+        S := '{';
+        if FMembers <> nil then
+        begin
+          Keys := TStringList.Create;
+          try
+            Keys.Sorted := True;
+            for Pair in FMembers do
+              Keys.Add(Pair.Key);
+            for I := 0 to Keys.Count - 1 do
+            begin
+              if I > 0 then S := S + ', ';
+              S := S + Keys[I] + ': ';
+              V := TSardValue(FMembers[Keys[I]]);
+              if V <> nil then S := S + V.AsString;
+            end;
+          finally
+            Keys.Free;
+          end;
+        end;
+        S := S + '}';
         Result := S;
       end;
     vkObject:

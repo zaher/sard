@@ -15,7 +15,7 @@ uses
 function EvalLValue(Runtime: TSardRuntime; Node: TASTNode; Scope: TSardValue;
   out Owner: TSardValue; out Name: string; out Index: Integer;
   out IsIndexed: Boolean; out OwnerOwned: Boolean;
-  out Existing: TSardValue): Boolean;
+  out Existing: TSardValue; out Key: string): Boolean;
 
 function EvalMemberAccess(Runtime: TSardRuntime; Node: TASTNode;
   Scope: TSardValue; ForCall: Boolean): TSardValue;
@@ -27,13 +27,19 @@ function EvalIndexAccess(Runtime: TSardRuntime; Node: TASTNode;
 function GetArrayElement(Arr: TSardValue; Index: Integer): TSardValue;
 procedure SetArrayElement(Arr: TSardValue; Index: Integer; Value: TSardValue);
 
+{ Dictionary keys are strings folded to lowercase once, so name resolution
+  stays case-insensitive without folding on every comparison. }
+function NormalizeDictKey(KeyValue: TSardValue): string;
+function GetDictValue(Dict: TSardValue; const Key: string): TSardValue;
+procedure SetDictValue(Dict: TSardValue; const Key: string; Value: TSardValue);
+
 function EvalAssign(Runtime: TSardRuntime; Node: TASTNode;
   Scope: TSardValue): TSardValue;
 
 implementation
 
 uses
-  SysUtils, SardOperators, SardCalls;
+  SysUtils, mnUtils, SardOperators, SardCalls;
 
 function EvalMemberAccess(Runtime: TSardRuntime; Node: TASTNode;
   Scope: TSardValue; ForCall: Boolean): TSardValue;
@@ -91,6 +97,7 @@ var
   MemberName: string;
   IndexObj: TSardValue;
   Index: Integer;
+  Key: string;
 begin
   Member := Default(TSardValue);
   case Node.Kind of
@@ -121,13 +128,22 @@ begin
       begin
         Base := EvalActualValue(Runtime, Node.Left, Scope);
         try
-          if Base.Kind <> vkArray then
-            raise ESardError.Create('Cannot index non-array');
           IndexObj := Runtime.EvalExpression(Node.Right, Scope);
           try
-            Index := IndexObj.IntValue;
-            Result := GetArrayElement(Base, Index);
-            Result.AddRef;
+            if Base.Kind = vkDictionary then
+            begin
+              Key := NormalizeDictKey(IndexObj);
+              Result := GetDictValue(Base, Key);
+              Result.AddRef;
+            end
+            else if Base.Kind = vkArray then
+            begin
+              Index := IndexObj.IntValue;
+              Result := GetArrayElement(Base, Index);
+              Result.AddRef;
+            end
+            else
+              raise ESardError.Create('Cannot index non-array, non-dictionary');
           finally
             IndexObj.Release;
           end;
@@ -145,6 +161,7 @@ function EvalIndexAccess(Runtime: TSardRuntime; Node: TASTNode;
 var
   Base, IndexObj: TSardValue;
   Index: Integer;
+  Key: string;
   Arr: TSardValue;
   SavedNoAutoCall: Boolean;
 begin
@@ -157,15 +174,23 @@ begin
     Runtime.NoAutoCall := SavedNoAutoCall;
   end;
   try
-    if Base.Kind <> vkArray then
-      raise ESardError.Create('Cannot index non-array');
     Arr := Base;
     IndexObj := Runtime.EvalExpression(Node.Right, Scope);
     try
-      Index := IndexObj.IntValue;
+      if Arr.Kind = vkDictionary then
+        Key := NormalizeDictKey(IndexObj)
+      else if Arr.Kind = vkArray then
+        Index := IndexObj.IntValue
+      else
+        raise ESardError.Create('Cannot index non-array, non-dictionary');
       if ForAssign then
       begin
         Result := Arr;
+        Result.AddRef;
+      end
+      else if Arr.Kind = vkDictionary then
+      begin
+        Result := GetDictValue(Arr, Key);
         Result.AddRef;
       end
       else
@@ -185,14 +210,14 @@ end;
 function EvalLValue(Runtime: TSardRuntime; Node: TASTNode; Scope: TSardValue;
   out Owner: TSardValue; out Name: string; out Index: Integer;
   out IsIndexed: Boolean; out OwnerOwned: Boolean;
-  out Existing: TSardValue): Boolean;
+  out Existing: TSardValue; out Key: string): Boolean;
 var
   IndexObj: TSardValue;
 
   function EvalActual(ANode: TASTNode): TSardValue;
   var
     LBase, LMember, LOwner: TSardValue;
-    LMemberName: string;
+    LMemberName, LKey: string;
   begin
     LMember := Default(TSardValue);
     case ANode.Kind of
@@ -224,12 +249,21 @@ var
         begin
           LBase := EvalActual(ANode.Left);
           try
-            if LBase.Kind <> vkArray then
-              raise ESardError.Create('Cannot index non-array');
             IndexObj := Runtime.EvalExpression(ANode.Right, Scope);
             try
-              Result := GetArrayElement(LBase, IndexObj.IntValue);
-              Result.AddRef;
+              if LBase.Kind = vkDictionary then
+              begin
+                LKey := NormalizeDictKey(IndexObj);
+                Result := GetDictValue(LBase, LKey);
+                Result.AddRef;
+              end
+              else if LBase.Kind = vkArray then
+              begin
+                Result := GetArrayElement(LBase, IndexObj.IntValue);
+                Result.AddRef;
+              end
+              else
+                raise ESardError.Create('Cannot index non-array, non-dictionary');
             finally
               IndexObj.Release;
             end;
@@ -247,6 +281,7 @@ begin
   Owner := nil;
   Name := '';
   Index := 0;
+  Key := '';
   IsIndexed := False;
   OwnerOwned := False;
   Existing := nil;
@@ -271,7 +306,12 @@ begin
     OwnerOwned := True;
     IndexObj := Runtime.EvalExpression(Node.Right, Scope);
     try
-      Index := IndexObj.IntValue;
+      if Owner.Kind = vkDictionary then
+        Key := NormalizeDictKey(IndexObj)
+      else if Owner.Kind = vkArray then
+        Index := IndexObj.IntValue
+      else
+        raise ESardError.Create('Cannot index non-array, non-dictionary');
       IsIndexed := True;
       Result := True;
     finally
@@ -314,12 +354,47 @@ begin
   end;
 end;
 
+function NormalizeDictKey(KeyValue: TSardValue): string;
+begin
+  if (KeyValue = nil) or (KeyValue.Kind <> vkString) then
+    raise ESardError.Create('Dictionary keys must be strings');
+  Result := lower(KeyValue.StrValue);
+end;
+
+function GetDictValue(Dict: TSardValue; const Key: string): TSardValue;
+begin
+  if Dict.Kind <> vkDictionary then
+    raise ESardError.Create('Not a dictionary');
+  if not Dict.TryGetLocalMember(Key, Result) then
+    Result := NullValue;
+end;
+
+procedure SetDictValue(Dict: TSardValue; const Key: string; Value: TSardValue);
+var
+  Stored: TSardValue;
+begin
+  if Dict.Kind <> vkDictionary then
+    raise ESardError.Create('Not a dictionary');
+  if IsImmutableKind(Value.Kind) then
+    Dict.SetMember(Key, Value)
+  else
+  begin
+    Stored := Value.Clone(True);
+    try
+      Dict.SetMember(Key, Stored);
+    finally
+      Stored.Release;
+    end;
+  end;
+end;
+
 function EvalAssign(Runtime: TSardRuntime; Node: TASTNode;
   Scope: TSardValue): TSardValue;
 var
   Owner: TSardValue;
   Name: string;
   Index: Integer;
+  Key: string;
   IsIndexed: Boolean;
   OwnerOwned: Boolean;
   Existing: TSardValue;
@@ -354,7 +429,7 @@ var
   end;
 
 begin
-  if not EvalLValue(Runtime, Node.Left, Scope, Owner, Name, Index, IsIndexed, OwnerOwned, Existing) then
+  if not EvalLValue(Runtime, Node.Left, Scope, Owner, Name, Index, IsIndexed, OwnerOwned, Existing, Key) then
     raise ESardError.Create('Invalid assignment target');
 
   { Fast accumulator update for `x = x + <integer literal>` and `x += <integer
@@ -420,9 +495,12 @@ begin
     if IsIndexed then
     begin
       Arr := Owner;
-      if Arr.Kind <> vkArray then
-        raise ESardError.Create('Cannot assign to index of non-array');
-      SetArrayElement(Arr, Index, Value);
+      if Arr.Kind = vkDictionary then
+        SetDictValue(Arr, Key, Value)
+      else if Arr.Kind = vkArray then
+        SetArrayElement(Arr, Index, Value)
+      else
+        raise ESardError.Create('Cannot assign to index of non-array, non-dictionary');
       Result := Value;
       Result.AddRef;
     end
