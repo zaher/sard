@@ -7,7 +7,7 @@ unit SardLexer;
 interface
 
 uses
-  SysUtils, SardTypes;
+  SysUtils, mnUtils, SardTypes;
 
 type
   TLexer = class(TObject)
@@ -187,7 +187,7 @@ var
 begin
   Start := FPos;
   while IsIdContinue(Peek) do Advance;
-  Result := Copy(FSource, Start, FPos - Start);
+  Result := lower(Copy(FSource, Start, FPos - Start));
 end;
 
 function TLexer.ReadString(Quote: Char): string;

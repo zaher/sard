@@ -69,6 +69,8 @@ var
     K: Integer;
   begin
     Result := False;
+    if Length(Callee.RawArgIndexes) = 0 then 
+    	Exit;
     for K := 0 to High(Callee.RawArgIndexes) do
       if Callee.RawArgIndexes[K] = Index then
       begin

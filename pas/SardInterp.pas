@@ -7,7 +7,7 @@
 interface
 
 uses
-  SysUtils, Classes,
+  SysUtils, Classes, Generics.Collections, mnUtils,
   SardTypes, SardOperators, SardRuntimeAPI, SardBuiltins, SardLValues, SardCalls,
   SardEval, SardLexer, SardParser;
 
@@ -23,7 +23,9 @@ type
     FHasExit: Boolean;
     FNoAutoCall: Boolean;
     FScriptDir: string;
-    FImports: TStringList;
+    { Already-imported script paths (lowercased absolute names). A hash set
+      keeps the once-per-file import guard O(1) instead of scanning a list. }
+    FImports: TDictionary<string, Boolean>;
   public
     constructor Create;
     destructor Destroy; override;
@@ -94,7 +96,7 @@ begin
   FHasExit := False;
   FNoAutoCall := False;
   FScriptDir := '';
-  FImports := TStringList.Create;
+  FImports := TDictionary<string, Boolean>.Create;
 
   { Constants }
   FRoot.SetMember('true', ValueTrue);
@@ -270,7 +272,7 @@ begin
   SetLength(Obj.RawArgIndexes, Length(RawArgIndexes));
   for I := 0 to High(RawArgIndexes) do
     Obj.RawArgIndexes[I] := RawArgIndexes[I];
-  FRoot.SetMember(Name, Obj);
+  FRoot.SetMember(lower(Name), Obj);
   Obj.Release;
 end;
 
@@ -403,9 +405,9 @@ begin
   Key := LowerCase(Full);
   if OncePerFile then
   begin
-    if FImports.IndexOf(Key) >= 0 then
+    if FImports.ContainsKey(Key) then
       Exit(NullValue);
-    FImports.Add(Key); { mark first: import cycles stop here }
+    FImports.AddOrSetValue(Key, True); { mark first: import cycles stop here }
   end;
 
   SL := TStringList.Create;
@@ -452,7 +454,7 @@ end;
 
 function TInterpreter.IsImported(const FileName: string): Boolean;
 begin
-  Result := FImports.IndexOf(LowerCase(ResolveScriptPath(FileName))) >= 0;
+  Result := FImports.ContainsKey(LowerCase(ResolveScriptPath(FileName)));
 end;
 
 function TInterpreter.GetScriptDir: string;

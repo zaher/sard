@@ -340,7 +340,7 @@ identifier-continue  := identifier-start | digit
 - **Continue characters**: Start characters + Mn (nonspacing mark), Mc (spacing combining mark), Nd (decimal number), Pc (connector punctuation)
 
 **Rules:**
-- Identifiers are case-insensitive internally (stored in lowercase)
+- Identifiers are case-insensitive internally (stored in lowercase; non-ASCII names use Unicode case folding)
 - Reserved words: `true`, `false`, `none`, and built-in type names (`integer`, `number`, `string`, `boolean`, `color`, `currency`, `date`, `array`, `object`)
 - Words like `if`, `while` are **built-in root-scope objects**, not keywords. They can be shadowed by local declarations or replaced via addons, though this is not recommended for readability.
 - Named operators (`mod`, `and`, `or`, `not`) are **operator handler objects** that can be defined, overridden, or extended via addons to provide custom behavior.

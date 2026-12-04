@@ -12,3 +12,7 @@ _private = 6  // convention: leading underscore
 你好 = 8    // 你好
 こんにちは = 9   // こんにちは
 Φυσική = 10     // Φυσική
+
+// Every spelling resolves to the same lowercased identifier.
+print("ascii", foo, MY_VAR, CAMELCASE, camelcase)
+print("unicode", Ñ, 你好, こんにちは, φυσική)

@@ -16,6 +16,7 @@ The equivalent FPC invocation is:
 ```cmd
 fpc -MObjFPC -Scghi -B -CX -O3 -Xs -XX -l -vewnhibq -vm5024 ^
     -Filib\x86_64-win64 -Fud:\lab\pascal\sard\pas\ ^
+    -Fud:\lab\pascal\minilib\lib ^
     -FUlib\x86_64-win64 -FE. -osard.exe sard.lpr
 ```
 
@@ -69,6 +70,8 @@ Review the updated `.expected` files before committing them.
 - `11_continue_error.sard` — `continue` outside a loop
 - `12_break_error.sard` — `break` outside a loop
 - `13_integer_alias.sard` — uniquely owned and shared integer increment/update
+- `14_case_insensitive.sard` — identifiers, members, parameters, and namespaces
+  resolve case-insensitively
 
 Keep these scripts deterministic: do not print `now`, `timestamp`, `clock`, or
 anything else that changes between runs.

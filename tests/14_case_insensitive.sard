@@ -1,0 +1,23 @@
+// Regression: identifiers are case-insensitive, so every spelling addresses
+// the same canonical lowercase name.
+x = 5
+print("var", x, X)
+
+Point : {
+    X : integer = 0
+    Y : integer = 0
+}
+p = ~POINT
+P.X = 7
+print("member", p.x, POINT.Y)
+
+Add : (A, B) { = a + B }
+print("params", add(b: 3, A: 4))
+
+namespace Greeter {
+    Hello : (Name) { = "hi " + NAME }
+}
+print("namespace", GREETER.hello("sard"))
+
+CamelCase = 11
+print("alias", camelcase)

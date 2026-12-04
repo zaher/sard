@@ -233,6 +233,18 @@ Sard's dynamic object/callable model intact.
   - name resolution is one shared walk, `TSardValue.LookupMember`, used by
     identifier reads, member access, and lvalue resolution. The separate
     `FindVariable` runtime call was removed with the duplicated walks.
+- The imported-script guard (`FImports`) is a `TDictionary` set instead of a
+  `TStringList.IndexOf` scan. Imports are the one string-keyed list that can
+  grow without bound, so a hash lookup is a clear win there.
+- Identifiers are canonicalized to lowercase once in the lexer (`mnUtils.lower`);
+  host-registered builtin names are folded the same way at registration. This
+  restores the documented case-insensitive language without folding strings on
+  every member lookup.
+- A parameter name -> position dictionary was tried for named-argument binding
+  and overload matching. It was dropped: real parameter lists are tiny, so a
+  short linear scan is faster, and storing the index on every `TSardValue`
+  made allocation-heavy scripts 2-4% slower. Large parameter lists could use a
+  side table later without changing the value layout.
 - The benchmark baseline was recorded after removing the pool. Pool removal made
   the current scalar-object model slightly slower (roughly 5-15% on the loop and
   branch benchmarks), which is the expected tradeoff for keeping lifetime
