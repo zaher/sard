@@ -35,6 +35,7 @@
 * REPL / stdin: `sard -` or piped input runs stdin as one script; no arguments on a terminal starts a REPL (multi-line blocks via bracket tracking, `= value` echoes, `exit`/`quit` leaves); `sard -i` forces the REPL. Console host only, no language change.
 * try/finally: an optional `finally` block runs after the body (clean or handled) and right before any error propagates (from the body or catch); its value is discarded; it also runs when break/continue/return pass through. See test_try_finally / PASS38 / ERR26.
 * Dictionaries: `["key": value, ...]`, `[:]` and `dict()` build a hash-backed `dictionary` value; string keys are folded to lowercase so they are case-insensitive; `d[key]` read/write, `len`, `type`, `dictionary(x)` cast, and `for(d, v)` (alphabetical key order) are supported. Replaces linear scans over arrays of records/objects for keyed lookups. See test_dictionary / PASS39 / ERR27.
+* `input(prompt)`: writes an optional prompt and returns the console line as a string. Reads through the host-replaceable Pascal hook `SardBuiltins.SardInputFunc`, defaulted to FPC/Delphi `ReadLn` when `IsConsole` is true; embedded hosts (games) can install an emulated reader. Without a reader the call raises a catchable error.
 
 ## TODO
 

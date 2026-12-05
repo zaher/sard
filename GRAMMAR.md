@@ -1807,6 +1807,7 @@ The following are callable objects provided by the runtime:
 | Object | Behavior |
 |--------|----------|
 | `print` | Prints arguments to output |
+| `input` | Prints an optional prompt and returns one line of console input as a string (section 9.3) |
 | `if` | Conditional execution |
 | `while` | Conditional loop construct |
 | `loop` | Counted or endless loop construct |
@@ -1952,10 +1953,23 @@ result = a mod b;     // modulo operation (named binary operator)
 | Object | Behavior |
 |--------|----------|
 | `print` | Prints arguments separated by spaces, followed by newline |
+| `input` | Prints an optional prompt (no newline), reads one line, returns it as a string |
 
 ```sard
 print("hello", 42, true);
+
+name = input("Your name: ");
+print("Hello, " + name + "!");
 ```
+
+`input` takes at most one argument, the prompt written before the cursor. It
+returns the entered line as a `string` without its line ending. The actual read
+is delegated to the Pascal global function pointer `SardBuiltins.SardInputFunc`.
+When the process has a console (`IsConsole` is true) that pointer is set at
+startup to a default reader that writes the prompt and calls FPC/Delphi
+`ReadLn`. Embedded hosts can replace it (or install one when there is no
+console) to emulate input, for example inside a game. If no reader is
+installed, calling `input` raises a catchable runtime error.
 
 ### 9.4 Control Flow
 

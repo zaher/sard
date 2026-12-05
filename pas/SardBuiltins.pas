@@ -13,7 +13,21 @@ uses
   {$endif}
   SardTypes, SardRuntimeAPI, SardOperators;
 
+type
+  { Host-replaceable line reader for the `input` builtin. The default reader
+    writes Prompt, then reads one line with FPC/Delphi ReadLn. Embedded hosts
+    (a game, a GUI console emulation, ...) can point this at their own reader;
+    install one when IsConsole is false to make `input` available there too. }
+  TSardInputFunc = function(const Prompt: string): string;
+
+var
+  { Assigned to the default ReadLn reader at startup when the process has a
+    console. Hosts may replace it at any time (and may set it when there is
+    no console). When nil, `input` raises a catchable runtime error. }
+  SardInputFunc: TSardInputFunc;
+
 function BuiltInPrint(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
+function BuiltInInput(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
 function BuiltInIf(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
 function BuiltInWhile(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
 function BuiltInLoop(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
@@ -1107,6 +1121,39 @@ begin
   Result.StrValue := S;
 end;
 
+{ Default SardInputFunc: show the prompt, then read a whole line from the
+  FPC/Delphi console input. Flush makes the prompt visible before blocking. }
+function DefaultInput(const Prompt: string): string;
+var
+  S: string;
+begin
+  if Prompt <> '' then
+  begin
+    Write(Prompt);
+    Flush(Output);
+  end;
+  ReadLn(S);
+  Result := S;
+end;
+
+{ input(prompt) - write PROMPT (no newline), read one line, return it as a
+  string. The actual read goes through SardInputFunc so embedded hosts can
+  emulate a console. Without a reader (no console and no host hook) this
+  raises a catchable runtime error instead of blocking on stdin. }
+function BuiltInInput(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
+var
+  InterpObj: TSardRuntime;
+  Prompt: string;
+begin
+  InterpObj := TSardRuntime(Interp);
+  Prompt := '';
+  if (Length(Args) > 0) and (Args[0] <> nil) then
+    Prompt := Args[0].AsString;
+  if not Assigned(SardInputFunc) then
+    raise ESardError.Create('input is not available: no console input reader');
+  Result := NewString(InterpObj, SardInputFunc(Prompt));
+end;
+
 function BuiltInUpper(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
 var
   InterpObj: TSardRuntime;
@@ -1249,5 +1296,14 @@ begin
       S := S + Args[I].AsString;
   Result := NewString(InterpObj, S);
 end;
+
+initialization
+  { A console process gets the default ReadLn reader at startup. A host
+    without a console (a game, for example) can install its own reader. }
+  if IsConsole then
+    SardInputFunc := @DefaultInput;
+
+finalization
+  SardInputFunc := nil;
 
 end.

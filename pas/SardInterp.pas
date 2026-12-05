@@ -104,6 +104,7 @@ begin
 
   { Core builtins }
   RegisterBuiltin('print',     @BuiltInPrint);
+  RegisterBuiltin('input',     @BuiltInInput);
   RegisterBuiltin('if',        @BuiltInIf);
   RegisterBuiltin('while',     @BuiltInWhile, [0]);
   RegisterBuiltin('loop',      @BuiltInLoop, [1]);

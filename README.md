@@ -636,6 +636,7 @@ Both forms also accept parentheses: `break()` and `continue()`. They affect only
 | Object | Description |
 |--------|-------------|
 | `print` | Print arguments to output |
+| `input` | Print an optional prompt and return one line read from the console |
 | `len` | Length of array or string |
 | `type` | Type name of a value as a string (`integer`, `string`, `array`, ...) |
 | `args` / `argv` | Command-line parameters after the script file, as a string array |
@@ -663,6 +664,19 @@ print(type(arr));      // array
 print(now);            // current date/time
 print(timestamp);      // current Unix timestamp
 ```
+
+`input` writes its optional prompt and returns the line the user types:
+
+```sard
+name = input("Your name: ");
+print("Hello, " + name + "!");
+```
+
+It reads through a host-replaceable Pascal function pointer
+(`SardBuiltins.SardInputFunc`). Console programs get the default `ReadLn`
+reader automatically; embedded hosts (for example a game with its own console
+emulation) can install a different reader, including when there is no real
+console.
 
 ## Comments
 
