@@ -22,15 +22,13 @@ From the `src/` directory:
 .\compile.cmd
 ```
 
-The build currently expects the `minilib` checkout at `..\..\minilib`
-(a sibling of this repository).
+The build is self-contained: FPC and the units under `src/` are all it needs.
 
 The equivalent FPC invocation is:
 
 ```cmd
 fpc -MObjFPC -Scghi -B -CX -O3 -Xs -XX -l -vewnhibq -vm5024 ^
     -Filib\x86_64-win64 -Fu. ^
-    -Fu..\..\minilib\lib ^
     -FUlib\x86_64-win64 -FE..\bin -osard.exe sard.lpr
 ```
 

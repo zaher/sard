@@ -1,0 +1,2 @@
+﻿// Shared BOM library for PASS40; also starts with a UTF-8 BOM.
+= "lib ok"

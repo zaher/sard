@@ -11,17 +11,17 @@ uses
   {$ifndef fpc}
   Windows,
   {$endif}
-  SardTypes, SardRuntimeAPI, SardOperators;
+  SardTypes, SardRuntimeAPI, SardOperators, SardSupport;
 
 type
   { Host-replaceable line reader for the `input` builtin. The default reader
-    writes Prompt, then reads one line with FPC/Delphi ReadLn. Embedded hosts
+    writes Prompt, then reads one raw line (UTF-8 safe). Embedded hosts
     (a game, a GUI console emulation, ...) can point this at their own reader;
     install one when IsConsole is false to make `input` available there too. }
   TSardInputFunc = function(const Prompt: string): string;
 
 var
-  { Assigned to the default ReadLn reader at startup when the process has a
+  { Assigned to the default raw-line reader at startup when the process has a
     console. Hosts may replace it at any time (and may set it when there is
     no console). When nil, `input` raises a catchable runtime error. }
   SardInputFunc: TSardInputFunc;
@@ -1122,7 +1122,8 @@ begin
 end;
 
 { Default SardInputFunc: show the prompt, then read a whole line from the
-  FPC/Delphi console input. Flush makes the prompt visible before blocking. }
+  console input. Flush makes the prompt visible before blocking. The line is
+  read through SardSupport.ReadInputLine so UTF-8 text survives. }
 function DefaultInput(const Prompt: string): string;
 var
   S: string;
@@ -1132,7 +1133,7 @@ begin
     Write(Prompt);
     Flush(Output);
   end;
-  ReadLn(S);
+  ReadInputLine(S);
   Result := S;
 end;
 
@@ -1298,8 +1299,8 @@ begin
 end;
 
 initialization
-  { A console process gets the default ReadLn reader at startup. A host
-    without a console (a game, for example) can install its own reader. }
+  { A console process gets the default raw UTF-8 line reader at startup. A
+    host without a console (a game, for example) can install its own reader. }
   if IsConsole then
     SardInputFunc := @DefaultInput;
 

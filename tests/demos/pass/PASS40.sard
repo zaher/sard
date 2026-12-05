@@ -1,0 +1,5 @@
+﻿// BOM conformance: this file starts with a UTF-8 byte-order mark (EF BB BF).
+// Editors on Windows commonly save "UTF-8" with a BOM; the interpreter must
+// skip it instead of lexing it as a stray identifier.
+print("bom ok")
+print(import("PASS40_lib.sard"))

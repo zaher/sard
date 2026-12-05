@@ -26,6 +26,10 @@
         <UnitName Value="SardLexer"/>
       </Item>
       <Item>
+        <Filename Value="..\SardSupport.pas"/>
+        <UnitName Value="SardSupport"/>
+      </Item>
+      <Item>
         <Filename Value="..\SardParser.pas"/>
         <UnitName Value="SardParser"/>
       </Item>

@@ -236,7 +236,7 @@ Sard's dynamic object/callable model intact.
 - The imported-script guard (`FImports`) is a `TDictionary` set instead of a
   `TStringList.IndexOf` scan. Imports are the one string-keyed list that can
   grow without bound, so a hash lookup is a clear win there.
-- Identifiers are canonicalized to lowercase once in the lexer (`mnUtils.lower`);
+- Identifiers are canonicalized to lowercase once in the lexer (`SardSupport.Lower`);
   host-registered builtin names are folded the same way at registration. This
   restores the documented case-insensitive language without folding strings on
   every member lookup.

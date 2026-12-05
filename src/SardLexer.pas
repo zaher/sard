@@ -7,7 +7,7 @@ unit SardLexer;
 interface
 
 uses
-  SysUtils, mnUtils, SardTypes;
+  SysUtils, SardSupport, SardTypes;
 
 type
   TLexer = class(TObject)
@@ -50,11 +50,23 @@ implementation
 constructor TLexer.Create(const Source: string);
 begin
   inherited Create;
+  {$ifdef FPC}
+  { Strip a leading UTF-8 byte-order mark. Windows editors commonly save
+    "UTF-8" files with a BOM; the three bytes would otherwise lex as a
+    stray identifier prefix. Under Delphi the string is Unicode and
+    LoadSourceFile already removed the BOM. }
+  if (Length(Source) >= 3) and (Ord(Source[1]) = $EF) and
+    (Ord(Source[2]) = $BB) and (Ord(Source[3]) = $BF) then
+    FSource := Copy(Source, 4, Length(Source) - 3)
+  else
+    FSource := Source;
+  {$else}
   FSource := Source;
+  {$endif}
   FPos := 1;
   FLine := 1;
   FCol := 1;
-  FLength := Length(Source);
+  FLength := Length(FSource);
 end;
 
 function TLexer.Peek: Char;

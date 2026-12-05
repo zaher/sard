@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    name: Build & test (Windows / FPC)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Free Pascal
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+
+          # Pin a stable FPC release. The installer is the official
+          # SourceForge distribution (win32 + win64 cross-targeting).
+          $version = '3.2.2'
+          $url = "https://sourceforge.net/projects/freepascal/files/Win32/$version/fpc-$version.win32.and.win64.exe/download"
+          $installer = Join-Path $env:RUNNER_TEMP 'fpc-installer.exe'
+
+          Write-Host "Downloading Free Pascal $version ..."
+          Invoke-WebRequest -Uri $url -OutFile $installer -UseBasicParsing
+
+          $installDir = 'C:\fpc'
+          Write-Host "Installing Free Pascal to $installDir (silent) ..."
+          # The FPC Windows installer is Inno Setup based; these flags make
+          # it fully unattended. WaitForExit guards against a GUI hang.
+          $args = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', "/DIR=$installDir")
+          $proc = Start-Process -FilePath $installer -ArgumentList $args -PassThru
+          if (-not $proc.WaitForExit(600000)) {
+            $proc.Kill()
+            throw 'Free Pascal installer timed out (possible interactive installer)'
+          }
+          if ($proc.ExitCode -ne 0) {
+            throw "Free Pascal installer exited with code $($proc.ExitCode)"
+          }
+
+          # Locate the x86_64-win64 compiler directory (matches compile.cmd's
+          # lib\x86_64-win64 target); fall back to any fpc.exe found.
+          $fpc = Get-ChildItem -Path $installDir -Recurse -Filter 'fpc.exe' -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -match 'x86_64-win64' } |
+            Select-Object -First 1
+          if (-not $fpc) {
+            $fpc = Get-ChildItem -Path $installDir -Recurse -Filter 'fpc.exe' -ErrorAction SilentlyContinue |
+              Select-Object -First 1
+          }
+          if (-not $fpc) { throw 'fpc.exe not found after installation' }
+
+          $fpcBin = $fpc.DirectoryName
+          Write-Host "Adding $fpcBin to PATH"
+          Add-Content -Path $env:GITHUB_PATH -Value $fpcBin
+          $env:PATH = "$fpcBin;$env:PATH"
+
+          # Sanity check: the compiler must run and report a version.
+          fpc -iV
+          if ($LASTEXITCODE -ne 0) { throw 'fpc -iV failed' }
+
+      - name: Build
+        shell: cmd
+        run: call src\compile.cmd
+
+      - name: Run tests
+        shell: pwsh
+        run: ./tests/run_tests.ps1

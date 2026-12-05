@@ -1,0 +1,16 @@
+// hello.sard - a simple Sard script, loaded by the embedding demo.
+
+print("Hello from a .sard file!")
+
+greet : (name) {
+    = "Hi, " + name + "!"
+}
+
+print(greet("world"))
+
+// A short loop and arithmetic
+total = 0
+for([1, 2, 3, 4, 5], n) {
+    total += n
+}
+print("1+2+3+4+5 = " + string(total))

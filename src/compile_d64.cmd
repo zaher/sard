@@ -25,7 +25,7 @@ if errorlevel 1 exit /b 1
 cd /d "%~dp0"
 if not exist Win64\Release mkdir Win64\Release
 if not exist ..\bin\Win64\Release mkdir ..\bin\Win64\Release
-dcc64 -Q -CC -B --codepage:65001 -NSSystem;Vcl;Winapi -$C- -$D- -$L- -$Y- -$O+ -$R- -$Q- -U..\..\minilib\lib -NUWin64\Release -E..\bin\Win64\Release sard.dpr
+dcc64 -Q -CC -B --codepage:65001 -NSSystem;Vcl;Winapi -$C- -$D- -$L- -$Y- -$O+ -$R- -$Q- -NUWin64\Release -E..\bin\Win64\Release sard.dpr
 if errorlevel 1 exit /b 1
 
 endlocal

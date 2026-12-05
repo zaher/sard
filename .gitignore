@@ -82,6 +82,7 @@ __recovery/
 modules/
 /src/lib
 /src/package/lib
+/examples/lib
 *.o
 *.ppu
 /src/*.lps
@@ -91,3 +92,9 @@ modules/
 
 # Build output (compiled binaries)
 /bin/
+
+# Scratch directory (ad-hoc test files, debug output)
+/temp/
+
+# Generated knowledge-graph cache (graphify tool output)
+/graphify-out/

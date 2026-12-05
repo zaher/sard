@@ -51,6 +51,7 @@ directory.
 | `tests/manual/` | Retained ad-hoc tests, not run automatically |
 | `doc/` | Scope, threading, and interpreter architecture notes |
 | `roadmap/` | Runtime performance and optimization plans |
+| `benchmarks/` | Published benchmark reports (HTML) |
 | `grammar.ebnf` | Normative grammar |
 | `GRAMMAR.md` | Annotated language reference |
 
@@ -675,7 +676,7 @@ print("Hello, " + name + "!");
 ```
 
 It reads through a host-replaceable Pascal function pointer
-(`SardBuiltins.SardInputFunc`). Console programs get the default `ReadLn`
+(`SardBuiltins.SardInputFunc`). Console programs get the default raw UTF-8 line
 reader automatically; embedded hosts (for example a game with its own console
 emulation) can install a different reader, including when there is no real
 console.

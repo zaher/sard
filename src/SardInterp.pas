@@ -7,7 +7,7 @@
 interface
 
 uses
-  SysUtils, Classes, Generics.Collections, mnUtils,
+  SysUtils, Classes, Generics.Collections, SardSupport,
   SardTypes, SardOperators, SardRuntimeAPI, SardBuiltins, SardLValues, SardCalls,
   SardEval, SardLexer, SardParser;
 
@@ -391,7 +391,6 @@ function TInterpreter.RunScriptFile(const FileName: string; OncePerFile: Boolean
   Scope: TSardValue): TSardValue;
 var
   Full, Key, Source: string;
-  SL: TStringList;
   Lexer: TLexer;
   Parser: TParser;
   AST: TASTNode;
@@ -412,13 +411,7 @@ begin
     FImports.AddOrSetValue(Key, True); { mark first: import cycles stop here }
   end;
 
-  SL := TStringList.Create;
-  try
-    SL.LoadFromFile(Full);
-    Source := SL.Text;
-  finally
-    SL.Free;
-  end;
+  Source := LoadSourceFile(Full);
   Lexer := TLexer.Create(Source);
   try
     Parser := TParser.Create(Lexer);

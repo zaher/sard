@@ -1966,10 +1966,10 @@ print("Hello, " + name + "!");
 returns the entered line as a `string` without its line ending. The actual read
 is delegated to the Pascal global function pointer `SardBuiltins.SardInputFunc`.
 When the process has a console (`IsConsole` is true) that pointer is set at
-startup to a default reader that writes the prompt and calls FPC/Delphi
-`ReadLn`. Embedded hosts can replace it (or install one when there is no
-console) to emulate input, for example inside a game. If no reader is
-installed, calling `input` raises a catchable runtime error.
+startup to a default reader that writes the prompt and reads one raw UTF-8 line
+(`SardSupport.ReadInputLine`). Embedded hosts can replace it (or install one
+when there is no console) to emulate input, for example inside a game. If no
+reader is installed, calling `input` raises a catchable runtime error.
 
 ### 9.4 Control Flow
 

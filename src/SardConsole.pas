@@ -7,7 +7,7 @@ unit SardConsole;
 interface
 
 uses
-  SysUtils, Classes,
+  SysUtils, SardSupport,
   SardTypes, SardLexer, SardParser, SardInterp, SardMath;
 
 procedure RunConsole;
@@ -24,6 +24,32 @@ uses
   Windows;
 {$ENDIF}
 
+{ Prepare the console for UTF-8 output.
+
+  Sard treats source text and string values as UTF-8 byte strings. Two
+  things get in the way of that on Windows:
+
+  1. FPC's text layer converts an output string through the console code
+     page whenever that differs from the string's own code page, turning
+     non-ASCII bytes into '?'. Pointing Output's code page at the system
+     default makes it match the strings Sard produces, so their bytes are
+     written verbatim instead of converted.
+
+  2. The console interprets output bytes with its output code page. Switch
+     it to UTF-8 so the verbatim UTF-8 bytes display correctly. This is
+     done only when the output is a real console; redirected output is
+     already correct UTF-8 and must keep its bytes. }
+procedure SetupConsole;
+begin
+  {$ifdef WINDOWS}
+  if GetFileType(GetStdHandle(STD_OUTPUT_HANDLE)) = FILE_TYPE_CHAR then
+    SetConsoleOutputCP(CP_UTF8);
+  {$endif}
+  {$ifdef FPC}
+  SetTextCodePage(Output, DefaultSystemCodePage);
+  {$endif}
+end;
+
 function StdinIsInteractive: Boolean;
 {$IFDEF WINDOWS}
 begin
@@ -37,28 +63,18 @@ begin
 end;
 {$ENDIF}
 
-function ReadFileAsString(const FileName: string): string;
-var
-  SL: TStringList;
-begin
-  SL := TStringList.Create;
-  try
-    SL.LoadFromFile(FileName);
-    Result := SL.Text;
-  finally
-    SL.Free;
-  end;
-end;
-
 function ReadStdinAll: string;
 var
-  S: string;
+  C: Char;
 begin
+  { Read raw bytes: ReadLn into a string runs the bytes through FPC's
+    codepage conversion on Windows and corrupts UTF-8 text. The lexer
+    handles \n and \r\n line endings and strips a leading BOM. }
   Result := '';
   while not EOF(Input) do
   begin
-    ReadLn(S);
-    Result := Result + S + LineEnding;
+    Read(C);
+    Result := Result + C;
   end;
 end;
 
@@ -208,9 +224,8 @@ begin
     while True do
     begin
       if Buf = '' then Write('sard> ') else Write('  ... ');
-      if EOF(Input) then
+      if not ReadInputLine(Line) then
         Break;
-      ReadLn(Line);
       Cmd := LowerCase(Trim(Line));
       if (Buf = '') and ((Cmd = 'exit') or (Cmd = 'quit')) then
         Break;
@@ -279,7 +294,7 @@ begin
   else if (ParamCount >= 1) and (ParamStr(1) <> '-') then
   begin
     FileName := ParamStr(1);
-    Source := ReadFileAsString(FileName);
+    Source := LoadSourceFile(FileName);
     if ParamCount > 1 then
     begin
       SetLength(ScriptArgs, ParamCount - 1);
@@ -305,6 +320,7 @@ end;
 
 procedure RunConsole;
 begin
+  SetupConsole;
   try
     Run;
   except
