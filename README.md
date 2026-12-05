@@ -18,8 +18,6 @@ Worse, beginners constantly trip over syntax friction: case sensitivity, strict 
 
 Sard bridges the gap: the instant, multimedia-rich fun of classic BASIC, combined with a forgiving, modern syntax designed for beginners.
 
-It will be used in project https://github.com/parmaja/tyro
-
 ## Overview
 
 Sard is a small but expressive scripting language designed for clarity, flexibility, and precision.
