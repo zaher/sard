@@ -21,7 +21,6 @@ This is a sard a script programming language
 You have full access to the current folder and this relative paths.
 
 - `.\`
-- `..\minilib`
 
 ## Git Commit Guidelines
 

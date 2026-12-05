@@ -1160,7 +1160,7 @@ var
   InterpObj: TSardRuntime;
 begin
   InterpObj := TSardRuntime(Interp);
-  Result := NewString(InterpObj, UpperCase(StrToolArg(InterpObj, Args, 0, 'upper')));
+  Result := NewString(InterpObj, Upper(StrToolArg(InterpObj, Args, 0, 'upper')));
 end;
 
 function BuiltInLower(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;
@@ -1168,7 +1168,7 @@ var
   InterpObj: TSardRuntime;
 begin
   InterpObj := TSardRuntime(Interp);
-  Result := NewString(InterpObj, LowerCase(StrToolArg(InterpObj, Args, 0, 'lower')));
+  Result := NewString(InterpObj, Lower(StrToolArg(InterpObj, Args, 0, 'lower')));
 end;
 
 function BuiltInTrim(Interp: TObject; Scope: TSardValue; Args: TSardValueArray; Blocks: TASTNode): TSardValue;

@@ -7,7 +7,7 @@ unit SardLexer;
 interface
 
 uses
-  SysUtils, SardSupport, SardTypes;
+  SysUtils, SardTypes;
 
 type
   TLexer = class(TObject)

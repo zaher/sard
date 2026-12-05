@@ -39,7 +39,7 @@ function EvalAssign(Runtime: TSardRuntime; Node: TASTNode;
 implementation
 
 uses
-  SysUtils, SardSupport, SardOperators, SardCalls;
+  SysUtils, SardOperators, SardCalls;
 
 function EvalMemberAccess(Runtime: TSardRuntime; Node: TASTNode;
   Scope: TSardValue; ForCall: Boolean): TSardValue;

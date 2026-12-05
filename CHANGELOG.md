@@ -13,8 +13,8 @@ and the git log.
 
 ### Added
 
-- `SardSupport` unit: small, self-contained helpers (`Lower`, `LoadSourceFile`,
-  `ReadInputLine`) that replace the former external `minilib` dependency.
+- `SardSupport` unit: small, self-contained helpers (`LoadSourceFile`,
+  `ReadInputLine`) shared by the interpreter units.
 - GitHub Actions CI (`.github/workflows/ci.yml`) that installs Free Pascal,
   builds `bin/sard.exe`, and runs the full test suite on push and pull request.
 - `CONTRIBUTING.md`, `SECURITY.md`, and GitHub issue templates (bug report,
@@ -24,12 +24,15 @@ and the git log.
 - `benchmarks/README.md` describing the published benchmark reports.
 - `PASS40` conformance case: source files may begin with a UTF-8 byte-order
   mark.
+- `PASS41` conformance case: Unicode case folding for identifiers, dictionary
+  keys, and the `lower()` builtin.
+- `PASS42` conformance case: Unicode case folding for identifiers and the
+  `upper()` builtin.
 
 ### Changed
 
 - The build is now self-contained: a fresh clone needs only Free Pascal and the
-  units under `src/`. The `minilib` sibling-checkout dependency (and its
-  `-Fu..\..\minilib\lib` search paths) was removed.
+  units under `src/`.
 - Renamed the `banchmarks/` folder to `benchmarks/`.
 - `.gitignore` now ignores the `temp/` scratch directory and the generated
   `graphify-out/` knowledge-graph cache.
@@ -47,3 +50,7 @@ and the git log.
 - **Output**: program output is no longer corrupted by FPC's text-layer codepage
   conversion, and the console output code page is switched to UTF-8 so non-ASCII
   text displays correctly in the terminal as well as in redirected output.
+- **`lower()` / `upper()` builtins**: now fold non-ASCII text through Unicode
+  case mapping (UAX #31), matching identifiers and dictionary keys, instead of
+  ASCII-only folding. Non-ASCII results print correctly instead of being
+  corrupted to `?`.

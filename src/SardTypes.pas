@@ -7,7 +7,10 @@ unit SardTypes;
 interface
 
 uses
-  SysUtils, Classes, Generics.Collections, RTTI;
+  SysUtils, Classes, Generics.Collections, RTTI
+  {$ifdef FPC}
+  , Character
+  {$endif};
 
 type
   {$ifndef FPC}
@@ -194,6 +197,16 @@ function TryHexToLongWord(const S: string; out Value: LongWord): Boolean;
 procedure MergeMemberOrOverload(Dest: TSardValue; const Name: string;
   Value: TSardValue);
 function IsSpaceChar(C: Char): Boolean;
+
+{ Fold S to lowercase, Unicode-aware under FPC (see the implementation).
+  Identifiers, dictionary keys, and the lower() builtin all fold through
+  this, so case-insensitive matching works for non-ASCII text too. }
+function Lower(const S: string): string;
+
+{ Fold S to uppercase, Unicode-aware under FPC (see the implementation).
+  The upper() builtin folds through this, mirroring Lower. }
+function Upper(const S: string): string;
+
 function KindToString(K: TTokenKind): string;
 procedure DumpAST(Node: TASTNode; Indent: Integer);
 {$ifndef FPC}
@@ -756,6 +769,72 @@ begin
   Result := TSardValue.Create;
   Result.Kind := vkInteger;
   Result.IntValue := N;
+end;
+
+function Lower(const S: string): string;
+{$ifdef FPC}
+var
+  i: Integer;
+  Enc: RawByteString;
+  n: Integer;
+{$endif}
+begin
+  {$ifdef FPC}
+  { FPC's string is a UTF-8 byte string here: fold non-ASCII text through
+    Unicode so identifiers / dict keys / lower() case-fold correctly. ASCII
+    takes the fast LowerCase path. }
+  for i := 1 to Length(S) do
+    if Ord(S[i]) > 127 then
+    begin
+      { UTF8Encode returns a CP_UTF8-tagged string; FPC's text output layer
+        converts such a string through the system code page, turning non-ASCII
+        into '?'. Copying the bytes into a freshly sized Result gives it the
+        same default code-page tag as every other Sard string, so it is written
+        verbatim. RawByteString + Move keep the copy conversion-free. }
+      Enc := UTF8Encode(UnicodeLowerCase(UTF8Decode(S)));
+      n := Length(Enc);
+      SetLength(Result, n);
+      if n > 0 then
+        Move(Enc[1], Result[1], n);
+      Exit;
+    end;
+  Result := LowerCase(S);
+  {$else}
+  Result := LowerCase(S);
+  {$endif}
+end;
+
+function Upper(const S: string): string;
+{$ifdef FPC}
+var
+  i: Integer;
+  Enc: RawByteString;
+  n: Integer;
+{$endif}
+begin
+  {$ifdef FPC}
+  { FPC's string is a UTF-8 byte string here: fold non-ASCII text through
+    Unicode so upper() case-folds correctly, mirroring Lower. ASCII takes
+    the fast UpperCase path. }
+  for i := 1 to Length(S) do
+    if Ord(S[i]) > 127 then
+    begin
+      { UTF8Encode returns a CP_UTF8-tagged string; FPC's text output layer
+        converts such a string through the system code page, turning non-ASCII
+        into '?'. Copying the bytes into a freshly sized Result gives it the
+        same default code-page tag as every other Sard string, so it is written
+        verbatim. RawByteString + Move keep the copy conversion-free. }
+      Enc := UTF8Encode(UnicodeUpperCase(UTF8Decode(S)));
+      n := Length(Enc);
+      SetLength(Result, n);
+      if n > 0 then
+        Move(Enc[1], Result[1], n);
+      Exit;
+    end;
+  Result := UpperCase(S);
+  {$else}
+  Result := UpperCase(S);
+  {$endif}
 end;
 
 function TSardValue.AsString: string;

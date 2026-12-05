@@ -1,0 +1,17 @@
+// Unicode case-folding conformance for upper() (UAX #31; GRAMMAR.md §2.5).
+// The upper() builtin folds non-ASCII text through Unicode case mapping,
+// mirroring lower(). Sard's = operator compares strings byte-exactly and
+// case-sensitively, so the folded bytes are pinned directly; every printed
+// value is ASCII, keeping the .expected encoding-stable across consoles.
+
+// Identifiers fold: an all-uppercase Unicode name is reachable through
+// every lowercase spelling of the same canonical name.
+ÄRGER = 42
+print("ident", ärger, ÄRGER, ärGer)
+
+// upper() folds non-ASCII via Unicode, not just ASCII. = is byte-exact
+// value equality, so these compare the folded bytes directly.
+print("upper", upper("äly café") = "ÄLY CAFÉ")   // Latin-1 accents
+print("upper", upper("ÄLY CAFÉ") = "ÄLY CAFÉ")   // already upper: unchanged
+print("upper", upper("σξΣ") = "ΣΞΣ")             // Greek
+print("upper", upper("hello") = "HELLO")         // ASCII fast path

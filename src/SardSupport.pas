@@ -2,10 +2,10 @@ unit SardSupport;
 
 { Small cross-unit support helpers shared by the interpreter units.
 
-  This unit exists so the interpreter has no dependency outside src/:
-  the former mnUtils sibling-checkout dependency (D:\lab\pascal\minilib)
-  is gone, and only the two helpers Sard actually used are kept here.
-  The code stays Delphi-compatible: the FPC-only branches are guarded. }
+  This unit exists so the interpreter has no dependency outside src/. It
+  keeps the two helpers Sard needs for source loading and raw input; the
+  general Lower string helper lives in SardTypes, its natural home. The code
+  stays Delphi-compatible: the FPC-only branches are guarded. }
 
 {$ifdef FPC}
 {$mode delphi}{$H+}
@@ -14,10 +14,7 @@ unit SardSupport;
 interface
 
 uses
-  Classes, SysUtils
-  {$ifdef FPC}
-  , Character
-  {$endif};
+  Classes, SysUtils;
 
 { Load a Sard source file as raw text.
 
@@ -37,14 +34,6 @@ function LoadSourceFile(const FileName: string): string;
   under FPC the line is read character by character. Under Delphi the
   string type is Unicode and plain ReadLn is correct. }
 function ReadInputLine(var S: string): Boolean;
-
-{ Fold S to lowercase.
-
-  Under FPC the string type is a UTF-8 byte string, so non-ASCII text is
-  folded through Unicode (UTF8Decode -> UnicodeLowerCase -> UTF8Encode);
-  ASCII-only text takes the fast LowerCase path. Under Delphi the string
-  type is already Unicode, so LowerCase is enough. }
-function Lower(const S: string): string;
 
 implementation
 
@@ -105,25 +94,6 @@ begin
     Exit(False);
   ReadLn(S);
   Result := True;
-  {$endif}
-end;
-
-function Lower(const S: string): string;
-{$ifdef FPC}
-var
-  i: Integer;
-{$endif}
-begin
-  {$ifdef FPC}
-  for i := 1 to Length(S) do
-    if Ord(S[i]) > 127 then
-    begin
-      Result := string(UTF8Encode(UnicodeLowerCase(UTF8Decode(S))));
-      Exit;
-    end;
-  Result := LowerCase(S);
-  {$else}
-  Result := LowerCase(S);
   {$endif}
 end;
 

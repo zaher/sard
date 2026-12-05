@@ -6,9 +6,8 @@ set up, the conventions the code follows, and how changes are proposed.
 ## Ground rules
 
 - **Pascal-only, no external runtime.** The implementation lives in `src/` and
-  must build with a fresh clone using nothing but the units under `src/`. The
-  project previously depended on a sibling `minilib` checkout; that dependency
-  was removed (see the `SardSupport` unit) — please keep it that way.
+  must build with a fresh clone using nothing but the units under `src/` — no
+  external library dependencies; please keep it that way.
 - **FPC is the primary compiler.** Build and test with Free Pascal. The code
   also stays **Delphi-compatible** (FPC-only branches are guarded with
   `{$ifdef FPC}`), but Delphi is not used in CI.

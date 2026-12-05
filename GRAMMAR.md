@@ -2535,7 +2535,7 @@ case-sensitive.
 
 | Call | Result |
 |------|--------|
-| `upper(s)` / `lower(s)` | `s` converted to upper / lowercase |
+| `upper(s)` / `lower(s)` | `s` converted to upper / lowercase; non-ASCII text folds through Unicode case mapping (UAX #31), so international names fold like identifiers do |
 | `trim(s)` | `s` with leading and trailing whitespace removed |
 | `split(s, sep)` | `array` of the pieces of `s` between occurrences of `sep` (empty pieces kept; `sep` must not be empty) |
 | `join(arr, sep)` | `array` elements rendered as text and glued with `sep` (default: nothing between) |

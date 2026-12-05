@@ -1,0 +1,19 @@
+// Unicode case-folding conformance (UAX #31; GRAMMAR.md section 2.5).
+// Identifiers, dictionary keys, and the lower() builtin fold non-ASCII text
+// through Unicode case mapping, so case-insensitive matching works for
+// international names too. The printed values are numbers, keeping the pinned
+// .expected pure ASCII and therefore encoding-stable across consoles.
+
+// Identifiers fold: every spelling addresses the same canonical name.
+Ärger = 42
+print("ident", ärger, ÄRGER, äRGER)
+
+// Dictionary keys fold the same way, on store and on lookup.
+d = ["ÄKey": 7]
+print("dict", d["äkEy"], d["ÄKEY"], d["äkey"])
+
+// lower() folds non-ASCII via Unicode, not just ASCII. Storing under the
+// literal "äly café" and looking it up with lower("ÄLY CAFÉ") matches only
+// when lower() produced the same folded bytes, which pins the behaviour.
+m = ["äly café": 5]
+print("lower", m[lower("ÄLY CAFÉ")])
