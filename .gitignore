@@ -88,3 +88,6 @@ modules/
 /src/sard.obj
 /src/sard.res
 /src/Win64/
+
+# Build output (compiled binaries)
+/bin/

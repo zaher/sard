@@ -22,7 +22,7 @@ Run one benchmark:
 Use another interpreter:
 
 ```powershell
-.\tests\perf\run_bench.cmd -SardPath .\src\sard.exe
+.\tests\perf\run_bench.cmd -SardPath .\bin\sard.exe
 ```
 
 ## Baselines

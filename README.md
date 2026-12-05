@@ -23,7 +23,7 @@ Sard is not trying to be a generic "everyone" language — it is a BASIC/Pascal-
 
 ## Running Sard
 
-Build with `src\compile.cmd`, then run the resulting `src\sard.exe`:
+Build with `src\compile.cmd`, then run the resulting `bin\sard.exe`:
 
 ```
 sard file.sard [args...]   run a script (extra parameters land in `args`)
@@ -43,6 +43,7 @@ directory.
 | Path | Contents |
 |------|----------|
 | `src/` | Pascal implementation (FPC, Delphi-compatible) |
+| `bin/` | Compiled binaries (build output, ignored by git) |
 | `tests/regression/` | Exact-output behaviour tests |
 | `tests/demos/pass/` | `PASS*.sard` executable conformance cases |
 | `tests/demos/err/` | `ERR*.sard` executable conformance cases |

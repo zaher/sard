@@ -10,7 +10,7 @@ $ErrorActionPreference = 'Stop'
 
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 if (-not $SardPath) {
-    $SardPath = Join-Path (Join-Path $root 'src') 'sard.exe'
+    $SardPath = Join-Path (Join-Path $root 'bin') 'sard.exe'
 }
 
 if (-not (Test-Path $SardPath)) {

@@ -2,7 +2,7 @@
 
 - Date: 2026-12-04
 - CPU: 12th Gen Intel(R) Core(TM) i5-12400
-- Engines: Sard (dev build (src\sard.exe)), Sard D64 (Delphi Win64 dcc64), Lua (Lua 5.5.0  Copyright (C) 1994-2025 Lua.org, PUC-Rio), Python (Python 3.11.5)
+- Engines: Sard (dev build (bin\sard.exe)), Sard D64 (Delphi Win64 dcc64), Lua (Lua 5.5.0  Copyright (C) 1994-2025 Lua.org, PUC-Rio), Python (Python 3.11.5)
 - Best of 5 runs, total process wall time in ms (includes interpreter startup).
 
 ## Interpreter startup (empty program)
@@ -46,7 +46,7 @@ Ratio columns are first-column-time / other-time: 1.00 = same speed, below 1.00 
 
 - Engines here: Lua 5.5 reference interpreter (no LuaJIT) and CPython (no PyPy).
   JIT engines would widen the gap for the loop-heavy cases.
-- Sard is the FPC win64 build (src\sard.exe); Sard D64 is the same source built
+- Sard is the FPC win64 build (bin\sard.exe); Sard D64 is the same source built
   with Delphi dcc64 win64 (src\compile_d64.cmd, Release-style switches).
   Both pass tests/run_tests.ps1 with identical results.
 - Scripts are line-for-line equivalents of the .sard benchmarks (same iteration

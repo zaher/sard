@@ -31,12 +31,12 @@ The equivalent FPC invocation is:
 fpc -MObjFPC -Scghi -B -CX -O3 -Xs -XX -l -vewnhibq -vm5024 ^
     -Filib\x86_64-win64 -Fu. ^
     -Fu..\..\minilib\lib ^
-    -FUlib\x86_64-win64 -FE. -osard.exe sard.lpr
+    -FUlib\x86_64-win64 -FE..\bin -osard.exe sard.lpr
 ```
 
-The command must be run through `cmd`, or otherwise quoted carefully.
-PowerShell can split the final `.` in `-osard.exe` from the option, producing
-an extensionless `src\sard` while leaving a stale `src\sard.exe` in place.
+The compiler places the executable in `bin\sard.exe` at the repository root;
+object files stay under `src\lib\`. The command must be run through `cmd`, or
+otherwise quoted carefully.
 
 ## Run
 
@@ -63,7 +63,7 @@ Run one suite:
 Use a specific interpreter:
 
 ```powershell
-.\tests\run_tests.ps1 -SardPath .\src\sard.exe
+.\tests\run_tests.ps1 -SardPath .\bin\sard.exe
 ```
 
 Update regression output after an intentional behaviour change:

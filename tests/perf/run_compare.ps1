@@ -8,10 +8,10 @@
 # Usage (from the repository root):
 #   powershell -ExecutionPolicy Bypass -File tests\perf\run_compare.ps1
 #   ... -Runs 7
-#   ... -SardD64 .\src\Win64\Release\sard.exe   (adds a Delphi Win64 column)
+#   ... -SardD64 .\bin\Win64\Release\sard.exe   (adds a Delphi Win64 column)
 
 param(
-  [string]$Sard = ".\src\sard.exe",
+  [string]$Sard = ".\bin\sard.exe",
   [string]$SardD64 = "",
   [string]$Lua  = "lua",
   [string]$Py   = "python",
@@ -56,7 +56,7 @@ $rows = foreach ($n in $names) {
 }
 
 $cpu = (Get-CimInstance Win32_Processor | Select-Object -First 1).Name
-$sardV = 'dev build (src' + [char]92 + 'sard.exe)'
+$sardV = 'dev build (bin' + [char]92 + 'sard.exe)'
 $luaV = (& $Lua -v 2>&1 | Select-Object -First 1)
 $pyV = (& $Py --version 2>&1 | Select-Object -First 1)
 
@@ -127,7 +127,7 @@ $md += ''
 $md += '- Engines here: Lua 5.5 reference interpreter (no LuaJIT) and CPython (no PyPy).'
 $md += '  JIT engines would widen the gap for the loop-heavy cases.'
 if ($hasD64) {
-  $md += '- Sard is the FPC win64 build (src\sard.exe); Sard D64 is the same source built'
+  $md += '- Sard is the FPC win64 build (bin\sard.exe); Sard D64 is the same source built'
   $md += '  with Delphi dcc64 win64 (src\compile_d64.cmd, Release-style switches).'
   $md += '  Both pass tests/run_tests.ps1 with identical results.'
 }
