@@ -114,7 +114,7 @@ lookup already vanish.
    without a JIT.
 7. Frame splitting per call-site via `TASTNode.DeepClone`.
 
-Each step: regression suite (demos PASS/ERR, tests/) stays green —
+Each step: regression suite (`tests/` and the PASS/ERR conformance cases) stays green —
 guards must be invisible, including in the REPL and try/catch — and
 `tests/perf/` is the scoreboard.
 

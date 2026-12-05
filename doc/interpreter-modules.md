@@ -2,7 +2,7 @@
 
 ## Why
 
-`pas/SardInterp.pas` is 2,562 lines and carries too many responsibilities:
+`src/SardInterp.pas` is 2,562 lines and carries too many responsibilities:
 
 - interpreter state and execution entry points
 - scope creation and variable lookup

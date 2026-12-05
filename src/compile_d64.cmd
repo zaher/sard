@@ -1,6 +1,6 @@
 @echo off
 rem Build sard.exe with the Delphi Win64 compiler (dcc64, Release-like switches).
-rem Output: pas\Win64\Release\sard.exe
+rem Output: src\Win64\Release\sard.exe
 call "C:\Program Files (x86)\Embarcadero\Studio\37.0\bin\rsvars.bat"
 cd /d "%~dp0"
 if not exist Win64\Release mkdir Win64\Release

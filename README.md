@@ -23,6 +23,8 @@ Sard is not trying to be a generic "everyone" language — it is a BASIC/Pascal-
 
 ## Running Sard
 
+Build with `src\compile.cmd`, then run the resulting `src\sard.exe`:
+
 ```
 sard file.sard [args...]   run a script (extra parameters land in `args`)
 sard - [args...]           read one full script from standard input
@@ -35,6 +37,21 @@ In the REPL, a buffer with unclosed brackets or strings (or ending in
 `= value` prints the value; errors report and continue; `exit` or `quit`
 leaves. `import`/`run` resolve relative names against the current
 directory.
+
+## Repository Layout
+
+| Path | Contents |
+|------|----------|
+| `src/` | Pascal implementation (FPC, Delphi-compatible) |
+| `tests/regression/` | Exact-output behaviour tests |
+| `tests/demos/pass/` | `PASS*.sard` executable conformance cases |
+| `tests/demos/err/` | `ERR*.sard` executable conformance cases |
+| `tests/perf/` | Runtime benchmarks |
+| `tests/manual/` | Retained ad-hoc tests, not run automatically |
+| `doc/` | Scope, threading, and interpreter architecture notes |
+| `roadmap/` | Runtime performance and optimization plans |
+| `grammar.ebnf` | Normative grammar |
+| `GRAMMAR.md` | Annotated language reference |
 
 ## Quick Start
 
@@ -737,7 +754,7 @@ print(sum);  // 150
 - Supports multi-threaded execution with independent AST trees
 - UTF-8 source encoding throughout
 - Case-insensitive identifiers
-- **Pascal-only runtime**: the implementation lives in `pas/` (FPC, Delphi-compatible). The normative grammar is [`grammar.ebnf`](grammar.ebnf), annotated by [`GRAMMAR.md`](GRAMMAR.md); Sard has no Java/ANTLR dependency.
+- **Pascal-only runtime**: the implementation lives in `src/` (FPC, Delphi-compatible). The normative grammar is [`grammar.ebnf`](grammar.ebnf), annotated by [`GRAMMAR.md`](GRAMMAR.md); Sard has no Java/ANTLR dependency.
 - The runtime performance plan is in [`roadmap/README.md`](roadmap/README.md); interpreter module layout is in [`doc/interpreter-modules.md`](doc/interpreter-modules.md).
 
 ---

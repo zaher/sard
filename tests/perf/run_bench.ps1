@@ -10,11 +10,11 @@ $ErrorActionPreference = 'Stop'
 
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 if (-not $SardPath) {
-    $SardPath = Join-Path $root 'pas\sard.exe'
+    $SardPath = Join-Path (Join-Path $root 'src') 'sard.exe'
 }
 
 if (-not (Test-Path $SardPath)) {
-    throw "Interpreter not found: $SardPath. Build it first from pas/compile.cmd."
+    throw "Interpreter not found: $SardPath. Build it first from src/compile.cmd."
 }
 
 $baselinePath = Join-Path $PSScriptRoot 'baseline.json'

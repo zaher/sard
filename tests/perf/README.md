@@ -1,8 +1,9 @@
 # Performance Benchmarks
 
 These scripts measure interpreter runtime work. They are **not** exact-output
-regression tests. The normal runner in `tests/run_tests.ps1` scans only the
-files directly in `tests/`, so these files are intentionally ignored by it.
+regression tests. The normal runner in `tests/run_tests.ps1` scans only
+`tests/regression/` and `tests/demos/`, so these files are intentionally
+ignored by it.
 
 ## Run all benchmarks
 
@@ -21,7 +22,7 @@ Run one benchmark:
 Use another interpreter:
 
 ```powershell
-.\tests\perf\run_bench.cmd -SardPath .\pas\sard.exe
+.\tests\perf\run_bench.cmd -SardPath .\src\sard.exe
 ```
 
 ## Baselines

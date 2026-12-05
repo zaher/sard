@@ -7,11 +7,12 @@
 
     * grammar.ebnf — the rules of record (this file)
     * GRAMMAR.md   — annotated reference: prose, examples, rationale
-    * demos/       — executable conformance cases (PASS*.sard / ERR*.sard)
-    * pas/         — implementation of record (FPC, Delphi-compatible)
+    * tests/demos/ — executable conformance cases
+                     (pass/PASS*.sard / err/ERR*.sard)
+    * src/         — implementation of record (FPC, Delphi-compatible)
 
   When the language changes: update this file and add PASS/ERR cases
-  in demos/ first, then GRAMMAR.md, then the Pascal implementation.
+  in tests/demos/ first, then GRAMMAR.md, then the Pascal implementation.
 
   Notation: ISO-style EBNF.
     :=        definition          |   alternation

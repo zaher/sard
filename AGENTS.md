@@ -9,7 +9,7 @@ This is a sard a script programming language
 * Read documents in `doc/` folder; `grammar.ebnf` is the normative grammar and `GRAMMAR.md` the annotated reference.
 * Try to update the documents (README/HELP etc) instead to update the code based on document
 * It is new project, so do not make legacy compatible, fix the demo/games/code if necessary
-* `grammar.ebnf` is the normative grammar; `GRAMMAR.md` annotates it, and `demos/PASS*.sard` / `demos/ERR*.sard` are the executable conformance cases. When the language changes: update `grammar.ebnf` and add a PASS/ERR case, then `GRAMMAR.md`, then the Pascal code in `pas/` (the implementation of record). Keep Sard Pascal-only and do not introduce a Java/ANTLR runtime dependency.
+* `grammar.ebnf` is the normative grammar; `GRAMMAR.md` annotates it, and `tests/demos/pass/PASS*.sard` / `tests/demos/err/ERR*.sard` are the executable conformance cases. When the language changes: update `grammar.ebnf` and add a PASS/ERR case, then `GRAMMAR.md`, then the Pascal code in `src/` (the implementation of record). Keep Sard Pascal-only and do not introduce a Java/ANTLR runtime dependency.
 
 ## Compile
 

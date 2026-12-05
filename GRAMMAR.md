@@ -1,7 +1,7 @@
 # Sard Script Language — Complete Grammar & Reference
 
 > Version: 1.0  
-> Normative grammar: [`grammar.ebnf`](grammar.ebnf). This document is the annotated reference (prose, examples, rationale); the implementation of record is the Pascal code under `pas/`.
+> Normative grammar: [`grammar.ebnf`](grammar.ebnf). This document is the annotated reference (prose, examples, rationale); the implementation of record is the Pascal code under `src/`.
 
 ---
 
@@ -2823,7 +2823,7 @@ print(maybe(42))            // got: 42
 
 ## 12. Error Handling
 
-All errors are reported through the single exception class `ESardError` (`pas/SardTypes.pas`), with line/column information where available. The three categories are:
+All errors are reported through the single exception class `ESardError` (`src/SardTypes.pas`), with line/column information where available. The three categories are:
 
 ### 12.1 Lexer Errors
 
@@ -2851,7 +2851,7 @@ All errors are reported through the single exception class `ESardError` (`pas/Sa
 
 ## 13. Normative Grammar
 
-The complete EBNF grammar lives in [`grammar.ebnf`](grammar.ebnf) at the repository root and is the **normative** definition of Sard syntax. This document is the annotated reference for it -- prose, examples, and rationale. The executable conformance cases are `demos/PASS*.sard` and `demos/ERR*.sard`; the implementation of record is the Pascal code under `pas/`.
+The complete EBNF grammar lives in [`grammar.ebnf`](grammar.ebnf) at the repository root and is the **normative** definition of Sard syntax. This document is the annotated reference for it -- prose, examples, and rationale. The executable conformance cases are `tests/demos/pass/PASS*.sard` and `tests/demos/err/ERR*.sard`; the implementation of record is the Pascal code under `src/`.
 
 When the language changes: update `grammar.ebnf` and add a PASS/ERR conformance case first, then this document, then the Pascal implementation.
 
