@@ -88,8 +88,13 @@ cases. Every file must exit 0. Files ending in `_lib.sard` are helpers imported
 by another case and are not run directly.
 
 `tests/demos/err/` contains the `ERR*.sard` cases. Every file must exit
-non-zero, except `ERR10.sard`, which is valid by design: it demonstrates that
-the words it exercises are ordinary objects rather than reserved words.
+non-zero and print a diagnostic message, except `ERR10.sard`, which is valid by
+design: it demonstrates that the words it exercises are ordinary objects rather
+than reserved words.
+
+Either suite may pin exact combined stdout/stderr by adding a sibling
+`.expected` file with the same base name. When present, the output must match
+exactly; this is optional so cases can be tightened one at a time.
 
 ## Coverage
 

@@ -48,6 +48,9 @@ useful for comparing changes on the same machine.
 
 ## Current workloads
 
+Files whose names start with `_` are helpers rather than benchmarks and are
+skipped by both runners. `_empty.sard` measures interpreter startup.
+
 | File | Measures |
 |---|---|
 | `01_while_counter.sard` | `while`, integer increment, local assignment |

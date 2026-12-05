@@ -6,12 +6,12 @@
 # process startup; the second table subtracts it.
 #
 # Usage (from the repository root):
-#   powershell -ExecutionPolicy Bypass -File tests\perf\run_compare.ps1
+#   powershell -ExecutionPolicy Bypass -File tests/perf/run_compare.ps1
 #   ... -Runs 7
 #   ... -SardD64 .\bin\Win64\Release\sard.exe   (adds a Delphi Win64 column)
 
 param(
-  [string]$Sard = ".\bin\sard.exe",
+  [string]$Sard = '',
   [string]$SardD64 = "",
   [string]$Lua  = "lua",
   [string]$Py   = "python",
@@ -19,8 +19,26 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$root = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path))
+
+$perfDir = $PSScriptRoot
+$root = Split-Path -Parent (Split-Path -Parent $perfDir)
 Set-Location $root
+
+if (-not $Sard) {
+  $Sard = Join-Path (Join-Path $root 'bin') 'sard.exe'
+}
+
+if (-not (Test-Path $Sard)) {
+  throw "Sard interpreter not found: $Sard. Build it first from src/compile.cmd."
+}
+if ($SardD64 -and -not (Test-Path $SardD64)) {
+  throw "Sard D64 interpreter not found: $SardD64"
+}
+foreach ($tool in @($Lua, $Py)) {
+  if (-not (Get-Command $tool -ErrorAction SilentlyContinue) -and -not (Test-Path $tool)) {
+    throw "Required tool not found: $tool"
+  }
+}
 
 function Time-Cmd([string]$exe, [string]$script) {
   $sw = [System.Diagnostics.Stopwatch]::StartNew()
@@ -29,23 +47,45 @@ function Time-Cmd([string]$exe, [string]$script) {
   return $sw.Elapsed.TotalMilliseconds
 }
 
-$names = Get-ChildItem tests\perf\*.sard | Where-Object { $_.Name -notlike '_*' } | Sort-Object Name | ForEach-Object { $_.BaseName }
+function Get-CpuName {
+  try {
+    $name = (Get-CimInstance Win32_Processor -ErrorAction Stop | Select-Object -First 1).Name
+    if ($name) { return $name }
+  } catch {}
+  if ($env:PROCESSOR_IDENTIFIER) { return $env:PROCESSOR_IDENTIFIER }
+  if (Test-Path '/proc/cpuinfo') {
+    $match = Select-String -Path '/proc/cpuinfo' -Pattern '^model name\s*:\s*(.+)$' | Select-Object -First 1
+    if ($match) { return $match.Matches[0].Groups[1].Value.Trim() }
+  }
+  return [System.Runtime.InteropServices.RuntimeInformation]::OSDescription
+}
+
+$sardEmpty = Join-Path $perfDir '_empty.sard'
+$luaEmpty = Join-Path (Join-Path $perfDir 'lua') '_empty.lua'
+$pyEmpty = Join-Path (Join-Path $perfDir 'py') '_empty.py'
+
+$names = Get-ChildItem (Join-Path $perfDir '*.sard') |
+  Where-Object { $_.Name -notlike '_*' } | Sort-Object Name |
+  ForEach-Object { $_.BaseName }
 
 # startup cost with empty programs
 $startup = [ordered]@{
-  Sard = ([double[]]@(for ($r = 0; $r -lt $Runs; $r++) { Time-Cmd $Sard 'tests\perf\_empty.sard' }) | Measure-Object -Minimum).Minimum
-  Lua  = ([double[]]@(for ($r = 0; $r -lt $Runs; $r++) { Time-Cmd $Lua  'tests\perf\lua\_empty.lua' }) | Measure-Object -Minimum).Minimum
-  Py   = ([double[]]@(for ($r = 0; $r -lt $Runs; $r++) { Time-Cmd $Py   'tests\perf\py\_empty.py' }) | Measure-Object -Minimum).Minimum
+  Sard = ([double[]]@(for ($r = 0; $r -lt $Runs; $r++) { Time-Cmd $Sard $sardEmpty }) | Measure-Object -Minimum).Minimum
+  Lua  = ([double[]]@(for ($r = 0; $r -lt $Runs; $r++) { Time-Cmd $Lua  $luaEmpty }) | Measure-Object -Minimum).Minimum
+  Py   = ([double[]]@(for ($r = 0; $r -lt $Runs; $r++) { Time-Cmd $Py   $pyEmpty }) | Measure-Object -Minimum).Minimum
 }
 $hasD64 = [bool]$SardD64
 if ($hasD64) {
-  $startup['SardD64'] = ([double[]]@(for ($r = 0; $r -lt $Runs; $r++) { Time-Cmd $SardD64 'tests\perf\_empty.sard' }) | Measure-Object -Minimum).Minimum
+  $startup['SardD64'] = ([double[]]@(for ($r = 0; $r -lt $Runs; $r++) { Time-Cmd $SardD64 $sardEmpty }) | Measure-Object -Minimum).Minimum
 }
 $rows = foreach ($n in $names) {
-  $s = @(for ($r = 0; $r -lt $Runs; $r++) { Time-Cmd $Sard "tests\perf\$n.sard" })
-  $d = @(for ($r = 0; $r -lt $Runs; $r++) { if ($hasD64) { Time-Cmd $SardD64 "tests\perf\$n.sard" } else { 0 } })
-  $l = @(for ($r = 0; $r -lt $Runs; $r++) { Time-Cmd $Lua  "tests\perf\lua\$n.lua" })
-  $p = @(for ($r = 0; $r -lt $Runs; $r++) { Time-Cmd $Py   "tests\perf\py\$n.py" })
+  $sardScript = Join-Path $perfDir ($n + '.sard')
+  $luaScript = Join-Path (Join-Path $perfDir 'lua') ($n + '.lua')
+  $pyScript = Join-Path (Join-Path $perfDir 'py') ($n + '.py')
+  $s = @(for ($r = 0; $r -lt $Runs; $r++) { Time-Cmd $Sard $sardScript })
+  $d = @(for ($r = 0; $r -lt $Runs; $r++) { if ($hasD64) { Time-Cmd $SardD64 $sardScript } else { 0 } })
+  $l = @(for ($r = 0; $r -lt $Runs; $r++) { Time-Cmd $Lua  $luaScript })
+  $p = @(for ($r = 0; $r -lt $Runs; $r++) { Time-Cmd $Py   $pyScript })
   [pscustomobject]@{
     Name = $n
     Sard = ($s | Measure-Object -Minimum).Minimum
@@ -55,8 +95,12 @@ $rows = foreach ($n in $names) {
   }
 }
 
-$cpu = (Get-CimInstance Win32_Processor | Select-Object -First 1).Name
-$sardV = 'dev build (bin' + [char]92 + 'sard.exe)'
+$cpu = Get-CpuName
+$sardDisplay = $Sard
+if ($sardDisplay.StartsWith($root, [System.StringComparison]::OrdinalIgnoreCase)) {
+  $sardDisplay = $sardDisplay.Substring($root.Length).TrimStart([char[]]@('\', '/'))
+}
+$sardV = "dev build ($sardDisplay)"
 $luaV = (& $Lua -v 2>&1 | Select-Object -First 1)
 $pyV = (& $Py --version 2>&1 | Select-Object -First 1)
 
@@ -127,8 +171,8 @@ $md += ''
 $md += '- Engines here: Lua 5.5 reference interpreter (no LuaJIT) and CPython (no PyPy).'
 $md += '  JIT engines would widen the gap for the loop-heavy cases.'
 if ($hasD64) {
-  $md += '- Sard is the FPC win64 build (bin\sard.exe); Sard D64 is the same source built'
-  $md += '  with Delphi dcc64 win64 (src\compile_d64.cmd, Release-style switches).'
+  $md += "- Sard is the FPC build ($sardDisplay); Sard D64 is the same source built"
+  $md += '  with Delphi dcc64 win64 (src/compile_d64.cmd, Release-style switches).'
   $md += '  Both pass tests/run_tests.ps1 with identical results.'
 }
 $md += '- Scripts are line-for-line equivalents of the .sard benchmarks (same iteration'
@@ -141,8 +185,8 @@ $md += '- A self-optimizing (Truffle-style) Sard would mainly improve the steady
 $md += '  loop numbers; see roadmap/truffle-self-optimizing-ast.md.'
 $md += ''
 
-$outPath = 'tests\perf\comparison.md'
-[System.IO.File]::WriteAllLines((Join-Path (Get-Location) $outPath), $md, (New-Object System.Text.UTF8Encoding($false)))
+$outPath = Join-Path $perfDir 'comparison.md'
+[System.IO.File]::WriteAllLines($outPath, $md, (New-Object System.Text.UTF8Encoding($false)))
 
 $md | ForEach-Object { Write-Output $_ }
 Write-Output "written: $outPath"

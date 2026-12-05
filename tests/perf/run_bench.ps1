@@ -18,7 +18,8 @@ if (-not (Test-Path $SardPath)) {
 }
 
 $baselinePath = Join-Path $PSScriptRoot 'baseline.json'
-$files = @(Get-ChildItem $PSScriptRoot -Filter '*.sard' | Sort-Object Name)
+$files = @(Get-ChildItem $PSScriptRoot -Filter '*.sard' |
+    Where-Object { $_.BaseName -notlike '_*' } | Sort-Object Name)
 if ($Only) {
     $files = @($files | Where-Object { $_.BaseName -like "*$Only*" })
 }

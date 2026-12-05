@@ -76,6 +76,24 @@ function Run-Regression {
     }
 }
 
+function Test-ExpectedOutput([string]$Name, [string]$Actual, [string]$ExpectedPath) {
+    if (-not (Test-Path $ExpectedPath)) {
+        return $true
+    }
+
+    $expected = Normalize-Output ([System.IO.File]::ReadAllText($ExpectedPath))
+    if ($Actual -ceq $expected) {
+        return $true
+    }
+
+    Write-Host "FAIL $Name (output mismatch)"
+    Write-Host '--- expected'
+    Write-Host $expected
+    Write-Host '--- actual'
+    Write-Host $Actual
+    return $false
+}
+
 function Run-Conformance {
     $demosDir = Join-Path $PSScriptRoot 'demos'
     $passDir = Join-Path $demosDir 'pass'
@@ -92,13 +110,22 @@ function Run-Conformance {
     foreach ($file in $passFiles) {
         $script:total++
         $result = Invoke-Sard $file.FullName
-        if ($result.ExitCode -eq 0) {
-            Write-Host "PASS $($file.Name)"
-        } else {
+        $expectedPath = [System.IO.Path]::ChangeExtension($file.FullName, '.expected')
+
+        if ($result.ExitCode -ne 0) {
             Write-Host "FAIL $($file.Name) (expected success, exit $($result.ExitCode))"
             Write-Host $result.Output
             $script:failed++
+            continue
         }
+
+        # A PASS case may pin its exact output with an optional .expected file.
+        if (-not (Test-ExpectedOutput $file.Name $result.Output $expectedPath)) {
+            $script:failed++
+            continue
+        }
+
+        Write-Host "PASS $($file.Name)"
     }
 
     # ERR10 is documented as valid by design: it demonstrates that the built-in
@@ -109,24 +136,41 @@ function Run-Conformance {
     foreach ($file in $errFiles) {
         $script:total++
         $result = Invoke-Sard $file.FullName
-        $expectError = -not ($knownValid -contains $file.Name)
-        if ($expectError) {
+        $expectedPath = [System.IO.Path]::ChangeExtension($file.FullName, '.expected')
+        $isKnownValid = $knownValid -contains $file.Name
+
+        if ($isKnownValid) {
             if ($result.ExitCode -ne 0) {
-                Write-Host "PASS $($file.Name)"
-            } else {
-                Write-Host "FAIL $($file.Name) (expected an error, exit 0)"
-                Write-Host $result.Output
-                $script:failed++
-            }
-        } else {
-            if ($result.ExitCode -eq 0) {
-                Write-Host "PASS $($file.Name) (known valid)"
-            } else {
                 Write-Host "FAIL $($file.Name) (known valid, but exit $($result.ExitCode))"
                 Write-Host $result.Output
                 $script:failed++
+                continue
+            }
+        } else {
+            if ($result.ExitCode -eq 0) {
+                Write-Host "FAIL $($file.Name) (expected an error, exit 0)"
+                Write-Host $result.Output
+                $script:failed++
+                continue
+            }
+
+            # A real error must carry a message; a silent non-zero exit is a
+            # crash or an accidental success, not a useful conformance case.
+            if ([string]::IsNullOrWhiteSpace($result.Output)) {
+                Write-Host "FAIL $($file.Name) (expected an error message, got empty output)"
+                $script:failed++
+                continue
             }
         }
+
+        # An ERR case may pin its exact message with an optional .expected file.
+        if (-not (Test-ExpectedOutput $file.Name $result.Output $expectedPath)) {
+            $script:failed++
+            continue
+        }
+
+        $suffix = if ($isKnownValid) { ' (known valid)' } else { '' }
+        Write-Host "PASS $($file.Name)$suffix"
     }
 }
 
