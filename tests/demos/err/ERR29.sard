@@ -1,0 +1,5 @@
+// ERR29: a `run` cycle must raise a clean error instead of overflowing the
+// native stack. This file runs fixtures/err29_loop.sard, which runs this file
+// back, closing the loop. The active-file guard detects the re-entry and
+// raises "run cycle detected", which aborts the program (non-zero exit).
+run("fixtures/err29_loop.sard")

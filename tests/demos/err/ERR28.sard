@@ -1,0 +1,8 @@
+// ERR28: A callable cannot see a local of the *caller* that is not in
+// its lexical ancestors. This pins lexical scoping: the call frame uses
+// the defining scope, not the caller's scope.
+f : () { = missing[0] }
+{
+    missing = [1, 2, 3]
+    print(f())
+}

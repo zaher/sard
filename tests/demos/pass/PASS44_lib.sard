@@ -1,0 +1,2 @@
+// Helper library for PASS44: returns a value so `run` has something to give back.
+= 99

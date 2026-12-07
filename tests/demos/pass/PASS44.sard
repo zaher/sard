@@ -1,0 +1,6 @@
+// PASS44: `run` executes a file on every call. Running the same file twice in
+// a row must NOT be mistaken for a cycle - the active-file guard only trips
+// when a file is re-entered while it is still on the call chain.
+a = run("PASS44_lib.sard")
+b = run("PASS44_lib.sard")
+print("repeat-run", a, b)

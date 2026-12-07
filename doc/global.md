@@ -18,9 +18,13 @@ When resolving an identifier, Sard:
 1. Looks in the current scope's members
 2. If not found, looks in the parent scope
 3. Continues up the parent chain
-4. If not found anywhere, raises a runtime error
+4. If not found anywhere, the name is auto-created as `none` in the root scope
+   (known discrepancy: `GRAMMAR.md §7.2` says this should raise a runtime error;
+   tracked as R-02 in `REVIEW01.md`)
 
 When assigning to a variable, Sard walks up the chain to find the **nearest** definition and updates it. If not found, it creates the variable in the **current** scope.
+
+Function calls are **lexical**: a plain call frames onto the callable's *defining* scope, not the caller's scope. Method calls (`obj.method()`) frame onto the *receiver* so `this` and member access work.
 
 ## Examples
 
@@ -125,7 +129,7 @@ print(my_counter.dec());   // 1
 ## Why "No Global Scope" Matters
 
 1. **Isolation**: Different parts of your program can't accidentally interfere via global variables
-2. **Closures**: Callables automatically capture their parent scope
+2. **Lexical scoping**: A function sees its *defining* scope's ancestors, not the caller's scope. (True closure capture — a callable escaping its defining block — requires first-class blocks, tracked as R-15 in `REVIEW01.md`.)
 3. **Predictability**: You always know where variables come from by looking at the parent chain
 
 ```sard
@@ -173,5 +177,5 @@ counter : {
 
 - **No magical global namespace** — just nested scopes
 - **Parent chain** — each scope knows its parent, variables are found by walking UP
-- **Lexical** — the parent relationship is determined by where code is written (nested blocks), not runtime call stack
+- **Lexical** — the parent relationship is determined by where code is written (nested blocks), not runtime call stack. Plain function calls frame onto the callable's defining scope; method calls frame onto the receiver.
 - **Assignment walks up** — finds the nearest definition to update, or creates locally if not found

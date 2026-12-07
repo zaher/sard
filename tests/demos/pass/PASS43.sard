@@ -1,0 +1,11 @@
+// PASS43: Lexical scoping — a function defined at root sees root's
+// binding, not a caller-block local declared with the same name.
+x = 1
+result = none
+f : () { = x }
+{
+    x : integer = 2
+    result = f()
+}
+print(result)
+print(x)

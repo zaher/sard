@@ -381,8 +381,9 @@ begin
     if not CountKnown then
     begin
       { Reuse a single iteration scope; clear members between iterations to
-        preserve fresh-scope semantics. Closures created in the body capture
-        this shared scope (a known tradeoff for speed). }
+        preserve fresh-scope semantics. Callables declared in the body record
+        this shared scope as their defining scope; true closure capture (a
+        callable escaping the loop) requires first-class blocks (R-15). }
       NewScopeObj := InterpObj.NewScope(Scope);
       try
         while True do

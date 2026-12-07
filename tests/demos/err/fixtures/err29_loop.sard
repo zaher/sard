@@ -1,0 +1,6 @@
+// Fixture for ERR29: runs ERR29 back, closing a run cycle. The active-file
+// guard in RunScriptFile stops the loop before the stack overflows.
+// Note: `run` resolves names against the interpreter's ScriptDir (the entry
+// script's directory), not the fixture's own folder, so ERR29.sard sits
+// right next to that base and needs no ../ prefix.
+run("ERR29.sard")

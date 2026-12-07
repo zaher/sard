@@ -1586,7 +1586,8 @@ When resolving an identifier:
 1. Look in the current scope's members.
 2. If not found, look in the parent scope.
 3. Continue up the parent chain.
-4. If not found anywhere, raise a runtime error.
+4. If not found anywhere, the name is auto-created as `none` in the root scope
+   (known discrepancy: this should raise a runtime error; tracked as R-02 in `REVIEW01.md`).
 
 ```sard
 outer = 10;
@@ -1610,6 +1611,19 @@ x = 1;
 }
 print(x);           // 2
 // print(y);        // ERROR
+```
+
+### 7.4 Function Call Frame Parenting
+
+A plain function call (`f()`) creates a new frame whose parent is the callable's **defining scope** (lexical scoping). A method call (`obj.method()`) creates a frame whose parent is the **receiver** (`obj`), so `this` and member access resolve against the object.
+
+```sard
+x = 1;
+f : () { = x };
+{
+    x : integer = 2;   // block-local x, shadows root x
+    print(f());        // 1 — f sees root's x, not the block's x
+}
 ```
 
 ---
@@ -2512,6 +2526,11 @@ ordinary module pattern.
 **`run("file.sard")`** executes the file **every call**, each time in a
 fresh scope that falls back to the root. Definitions the file makes are
 discarded when it finishes; use it for side effects or one-shot scripts.
+Because `run` re-executes on every call it has no once-per-file mark, so a
+`run` cycle (a file that runs itself, directly or through other files) is
+stopped by an active-file guard: re-entering a file that is already running
+raises the catchable error `run cycle detected: <file>` instead of overflowing
+the stack. The top-level script counts as running for this purpose.
 
 Both return the file's last-statement value (a trailing `= value` at the
 file's top level sets it; it does not return from the importer).

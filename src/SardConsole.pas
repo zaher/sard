@@ -159,7 +159,7 @@ begin
 end;
 
 procedure RunScript(const Source: string; const BaseDir: string;
-  const ScriptArgs: array of string);
+  const EntryFile: string; const ScriptArgs: array of string);
 var
   Lexer: TLexer;
   Parser: TParser;
@@ -184,6 +184,9 @@ begin
           if Length(ScriptArgs) > 0 then
             Interp.SetProgramArgs(ScriptArgs);
           Interp.ScriptDir := BaseDir;
+          { Mark the entry script so a run cycle that re-enters it is caught
+            by the active-file guard instead of overflowing the stack. }
+          Interp.EnterScript(EntryFile);
           Interp.Execute(AST);
         finally
           Interp.Free;
@@ -301,7 +304,7 @@ begin
       for I := 2 to ParamCount do
         ScriptArgs[I - 2] := ParamStr(I);
     end;
-    RunScript(Source, ExtractFilePath(FileName), ScriptArgs);
+    RunScript(Source, ExtractFilePath(FileName), FileName, ScriptArgs);
   end
   else if (ParamCount >= 1) or (not StdinIsInteractive) then
   begin
@@ -312,7 +315,7 @@ begin
       for I := 2 to ParamCount do
         ScriptArgs[I - 2] := ParamStr(I);
     end;
-    RunScript(ReadStdinAll, GetCurrentDir, ScriptArgs);
+    RunScript(ReadStdinAll, GetCurrentDir, '', ScriptArgs);
   end
   else
     RunREPL(ScriptArgs);

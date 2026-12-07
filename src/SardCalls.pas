@@ -434,9 +434,13 @@ var
 begin
   Result := nil;
   { A single scope holds both parameters and body locals (one allocation per
-    call instead of two). Params and locals share a frame, as in CPython. }
+    call instead of two). Params and locals share a frame, as in CPython.
+    Lexical scoping: a plain call frames onto the callable's defining scope;
+    a method call frames onto the receiver so `this` and member access work. }
   if CallBase <> nil then
     CallScope := Runtime.NewScope(CallBase)
+  else if Callable.Parent <> nil then
+    CallScope := Runtime.NewScope(Callable.Parent)
   else
     CallScope := Runtime.NewScope(Scope);
   { Inside a method / ctor / dtor the receiver is also available by name. }

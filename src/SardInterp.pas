@@ -26,6 +26,12 @@ type
     { Already-imported script paths (lowercased absolute names). A hash set
       keeps the once-per-file import guard O(1) instead of scanning a list. }
     FImports: TDictionary<string, Boolean>;
+    { Script files currently being executed (lowercased absolute names), innermost
+      last. Guards `run` against re-entering a file that is already on the call
+      chain, so a self/mutual `run` cycle raises a clean error instead of
+      overflowing the native stack. Import relies on FImports (mark-before-run),
+      so this list is only consulted for run-style calls. }
+    FActiveFiles: TStringList;
   public
     constructor Create;
     destructor Destroy; override;
@@ -49,6 +55,13 @@ type
     function RunScriptFile(const FileName: string; OncePerFile: Boolean;
       Scope: TSardValue): TSardValue; override;
     function IsImported(const FileName: string): Boolean; override;
+
+    { Marks the top-level entry script as currently executing, so a `run` that
+      re-enters it (directly or through a cycle of files) is caught by the same
+      active-file guard that protects `run` cycles. The host calls this once
+      before executing the entry script; the mark lives for the interpreter's
+      lifetime. No-op for an empty name (stdin / REPL). }
+    procedure EnterScript(const FileName: string);
 
     { Shared services exposed to libraries and extracted modules ------------- }
     function NewValue: TSardValue; override;
@@ -97,6 +110,7 @@ begin
   FNoAutoCall := False;
   FScriptDir := '';
   FImports := TDictionary<string, Boolean>.Create;
+  FActiveFiles := TStringList.Create;
 
   { Constants }
   FRoot.SetMember('true', ValueTrue);
@@ -148,6 +162,7 @@ begin
   if SardCalls.DtorRuntime = Self then
     SardCalls.DtorRuntime := nil;
   FImports.Free;
+  FActiveFiles.Free;
   FRoot.Release;
   if FReturnValue <> nil then
     FReturnValue.Release;
@@ -409,38 +424,49 @@ begin
     if FImports.ContainsKey(Key) then
       Exit(NullValue);
     FImports.AddOrSetValue(Key, True); { mark first: import cycles stop here }
-  end;
-
-  Source := LoadSourceFile(Full);
-  Lexer := TLexer.Create(Source);
+  end
+  else
+  { `run` executes on every call, so it has no once-per-file mark to stop a
+    cycle. Guard it with the active-file chain instead: if this file is already
+    being run further up the chain, raise a clean error rather than recursing
+    until the native stack overflows. }
+  if FActiveFiles.IndexOf(Key) >= 0 then
+    raise ESardError.Create('run cycle detected: ' + FileName);
+  FActiveFiles.Add(Key);
   try
-    Parser := TParser.Create(Lexer);
+    Source := LoadSourceFile(Full);
+    Lexer := TLexer.Create(Source);
     try
-      AST := Parser.ParseProgram;
+      Parser := TParser.Create(Lexer);
       try
-        SavedReturn := FReturnValue;
-        SavedHasReturn := FHasReturn;
-        FReturnValue := nil;
-        FHasReturn := False;
+        AST := Parser.ParseProgram;
         try
-          if Scope <> nil then
-            Ret := EvalStatements(AST, Scope)
-          else
-            Ret := EvalStatements(AST, FRoot);
+          SavedReturn := FReturnValue;
+          SavedHasReturn := FHasReturn;
+          FReturnValue := nil;
+          FHasReturn := False;
+          try
+            if Scope <> nil then
+              Ret := EvalStatements(AST, Scope)
+            else
+              Ret := EvalStatements(AST, FRoot);
+          finally
+            if FReturnValue <> nil then
+              FReturnValue.Release;
+            FReturnValue := SavedReturn;
+            FHasReturn := SavedHasReturn;
+          end;
         finally
-          if FReturnValue <> nil then
-            FReturnValue.Release;
-          FReturnValue := SavedReturn;
-          FHasReturn := SavedHasReturn;
+          AST.Free;
         end;
       finally
-        AST.Free;
+        Parser.Free;
       end;
     finally
-      Parser.Free;
+      Lexer.Free;
     end;
   finally
-    Lexer.Free;
+    FActiveFiles.Delete(FActiveFiles.IndexOf(Key));
   end;
   if Ret = nil then
     Ret := NullValue;
@@ -450,6 +476,17 @@ end;
 function TInterpreter.IsImported(const FileName: string): Boolean;
 begin
   Result := FImports.ContainsKey(LowerCase(ResolveScriptPath(FileName)));
+end;
+
+procedure TInterpreter.EnterScript(const FileName: string);
+var
+  Key: string;
+begin
+  if FileName = '' then
+    Exit;
+  Key := LowerCase(ResolveScriptPath(FileName));
+  if FActiveFiles.IndexOf(Key) < 0 then
+    FActiveFiles.Add(Key);
 end;
 
 function TInterpreter.GetScriptDir: string;
