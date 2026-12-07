@@ -479,26 +479,37 @@ Decision: ______
 #### R-34 FFI formalization (document `RegisterBuiltin` as the FFI path; or DLL-binding addon)
 #### R-35 Copy-on-write for assignment (roadmap Phase 8 — measure first)
 
-#### R-36 `[BUG]` Object methods: bare-name sibling calls & by-value object args — **found 2026-12-07 (exposed by R-02)**
+#### R-36 `[BUG]` Object methods: bare-name sibling calls & by-value object args — **DONE 2026-12-07 (found & exposed by R-02)**
 Two pre-existing object-model issues that R-02's strict reads surfaced (they were
 previously masked by auto-`none`):
 - **Bare-name sibling method calls don't see the receiver's members.** Inside a
   method, calling a sibling by bare name (`withdraw(amount)` instead of
-  `this.withdraw(amount)`) frames the call onto the method's *defining* scope
+  `this.withdraw(amount)`) framed the call onto the method's *defining* scope
   (a temporary `ExecScope` from object construction — the latent dangling-`Parent`
-  issue noted under R-01), not the instance. The sibling then can't resolve the
-  instance's members. `this.method()` works because it frames onto the receiver.
+  issue noted under R-01), not the instance. The sibling then couldn't resolve the
+  instance's members. `this.method()` worked because it framed onto the receiver.
 - **Object arguments are deep-copied (passed by value).** `other.deposit(amount)`
   inside a method updates a *copy* of `other`, not the real object, so a
   cross-object `transfer_to` never mutates the target. References (`@obj`) exist
   but the value-pass default surprises.
 Subtasks:
-- [ ] Decide: make bare-name method calls frame onto `this` (and fix the dangling
-      method `Parent` by re-parenting member callables to the object/instance),
-      vs. require explicit `this.method()` and document it
-- [ ] Decide: object argument passing by value vs reference (or add a by-ref marker)
-- [ ] Regression test for sibling calls + cross-object mutation
-Decision: ______
+- [x] **Issue A fixed — Pascal-style implicit `self`.** `EvalCall` now resolves a
+      bare-name callee against the current receiver (`this`): when the receiver
+      holds the name, the call frames onto the receiver (`ImplicitSelf` in
+      `SardCalls.pas`), so sibling methods/fields resolve against the instance.
+      `this.method()` works identically; a bare name that is not a member of the
+      receiver (local/param/outer fn) resolves normally. The receiver is returned
+      AddRef'd so the caller's `CallBase.Release` balances.
+- [x] **Issue B decided — keep by-value, documented.** Object arguments stay deep
+      copies (the `=` copy semantics, GRAMMAR.md §8.5); `@` (§8.3) is the sharing
+      operator. Documented in GRAMMAR.md §7.4.
+- [x] Conformance: `PASS46` pins implicit-`self` sibling calls + explicit `this.`;
+      `GRAMMAR.md §7.4` documents implicit `self` and the by-value note.
+- Note: a global ref-counted `Parent` was tried and reverted — the codebase manages
+      refs manually and AddRef-on-Parent over-released instances. The implicit-`self`
+      fix sidesteps the dangling-`Parent` path entirely (bare-name method calls and
+      extracted methods both frame onto a real receiver).
+Decision: ACCEPT (Issue A implemented; Issue B kept by-value + documented)
 
 ---
 

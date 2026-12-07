@@ -1,0 +1,35 @@
+// PASS46: Pascal-style implicit `self`. Inside a method, a bare-name call that
+// names one of the receiver's members frames onto the receiver, so sibling
+// methods and fields resolve against the instance without writing `this.`.
+// An explicit `this.method()` works identically. A bare name that is not a
+// member of the receiver resolves normally.
+
+counter : {
+    n : integer = 0
+    inc : (by) {
+        n = n + by
+        = n
+    }
+    get : () {
+        = n
+    }
+    // bare-name sibling calls + bare field read
+    add_twice : () {
+        inc(1)
+        inc(1)
+        = n
+    }
+    // explicit `this.` form
+    add_via_this : () {
+        this.inc(10)
+        = this.get()
+    }
+}
+
+c = ~counter
+print("init", c.get())          // 0
+c.inc(5)
+print("after-inc", c.get())     // 5
+print("add-twice", c.add_twice())   // 5 + 1 + 1 = 7
+print("add-via-this", c.add_via_this()) // 7 + 10 = 17
+print("final", c.get())         // 17

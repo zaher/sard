@@ -1650,6 +1650,34 @@ f : () { = x };
 }
 ```
 
+**Implicit `self` (Pascal-style).** Inside a method, the receiver is bound to
+`this`, and a bare-name call that names one of the receiver's members frames
+onto that receiver — so sibling methods and fields resolve against the instance
+without writing `this.`. An explicit `this.method()` works identically. A bare
+name that is *not* a member of the receiver (a local, a parameter, or an outer
+function) resolves normally and frames onto its own defining scope.
+
+```sard
+bank_account : {
+    balance : integer = 0
+    withdraw : (amount) {
+        if (amount <= balance) { balance = balance - amount; = true }
+        else { = false }
+    }
+    transfer_to : (other, amount) {
+        if (withdraw(amount)) {   // bare sibling call -> frames onto `this`
+            other.deposit(amount)
+            = true
+        } else { = false }
+    }
+}
+```
+
+Note that object **arguments are passed by value** (a deep copy, the same `=`
+copy semantics as arrays — see §8.5): `other.deposit(amount)` above mutates a
+copy of `other`, not the original. Use the `@` reference operator (§8.3) when
+you need to mutate the caller's object.
+
 ---
 
 ## 8. Object Model

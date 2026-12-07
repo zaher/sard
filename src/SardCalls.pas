@@ -79,6 +79,28 @@ var
       end;
   end;
 
+  { Pascal-style implicit `self`: inside a method the receiver is bound to
+    `this`. When a bare-name callee (no explicit receiver) names a member of
+    the current receiver, the call frames onto that receiver so the callee
+    sees the instance's own state (siblings, fields). Returns the receiver
+    when it holds the name, else nil. }
+  function ImplicitSelf(const Name: string): TSardValue;
+  var
+    This, Owner: TSardValue;
+  begin
+    Result := nil;
+    This := Scope.LookupMember('this', Owner);
+    if (This <> nil) and (This.Kind = vkObject) and (not This.IsScope) then
+      if This.GetMember(Name) <> nil then
+      begin
+        { Return an owned reference: the caller releases CallBase in its
+          finally, so we must AddRef to balance (LookupMember/GetMember
+          return borrowed references). }
+        This.AddRef;
+        Result := This;
+      end;
+  end;
+
   { Type match score for overload dispatch (0 or 1). }
   function KindMatch(const AType: string; AVal: TSardValue): Integer;
   var
@@ -182,6 +204,8 @@ begin
   begin
     if (Node.Left <> nil) and (Node.Left.Kind = nkMemberAccess) then
       CallBase := EvalActualValue(Runtime, Node.Left.Left, Scope)
+    else if Node.Left <> nil then
+      CallBase := ImplicitSelf(Node.Left.Name)
     else
       CallBase := nil;
     try
@@ -244,11 +268,13 @@ begin
     end;
 
     { If the callee is a member access, evaluate its receiver once so the method
-      body can resolve member names against the real object. }
+      body can resolve member names against the real object. Otherwise, a
+      bare-name callee that names a member of the current receiver frames onto
+      that receiver (Pascal-style implicit `self`). }
     if Node.Left.Kind = nkMemberAccess then
       CallBase := EvalActualValue(Runtime, Node.Left.Left, Scope)
     else
-      CallBase := nil;
+      CallBase := ImplicitSelf(Node.Left.Name);
 
     { Evaluate callee. Suppress auto-calling of parameterless callables so that
       explicit calls like f() or obj.method() receive the callable object itself. }

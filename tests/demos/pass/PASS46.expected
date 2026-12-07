@@ -1,0 +1,5 @@
+init 0
+after-inc 5
+add-twice 7
+add-via-this 17
+final 17
