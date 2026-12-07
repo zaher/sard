@@ -760,7 +760,6 @@ begin
       Result := Member;
       Result.AddRef;
       Result.SetParent(Base);
-      Base.AddRef; { keep base alive as parent? Risk of leak. For now accept. }
     finally
       Base.Release;
     end;

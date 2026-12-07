@@ -1,0 +1,37 @@
+// PASS48: `@` member-reference reads (R-09 leak fix).
+// `@o.member` returns the stored member value (a copy for primitives),
+// and `@arr[i]` returns the element. Each such read must not leak a
+// reference to the base object: a tight loop over @o.member must not
+// grow the heap or crash. The base object stays alive via its own
+// owner (the variable that holds it), not via an extra ref from @.
+
+Point : {
+    x : integer = 0
+    y : integer = 0
+}
+
+p = ~Point
+p.x = 10
+p.y = 20
+
+// @member read returns the stored value
+print("px", @p.x)        // 10
+print("py", @p.y)        // 20
+
+// @index read returns the element
+arr = [1, 2, 3]
+print("a0", @arr[0])     // 1
+print("a2", @arr[2])     // 3
+
+// Repeated reads must not corrupt the base object
+i = 0
+while (i < 2000) {
+    v = @p.x
+    i += 1
+}
+print("after-loop", p.x) // 10
+
+// The base is still fully usable
+p.x = 42
+print("reassigned", @p.x) // 42
+print("done")

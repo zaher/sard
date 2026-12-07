@@ -360,8 +360,19 @@ Subtasks:
 - [ ] Decision: cycle collector (mark-sweep over object graph, host-triggerable or idle) vs documented host API (`Interp.CollectCycles`) vs accept-and-document
 - [ ] Regression test measuring heap growth on cyclic patterns (the 5.1 GB probe becomes a test)
 - [ ] Ensure `dtor` runs for collected cycles (resource-cleanup contract)
-- [ ] Fix the admitted `@` member-reference leak (`SardCalls.pas:720`)
-Decision: ______
+- [x] Fix the admitted `@` member-reference leak (`SardCalls.pas:763`) — **DONE 2026-12-07**
+      Removed the redundant `Base.AddRef` (with no matching release) in the
+      `nkMemberAccess` branch of `EvalReference`. `Base` is already owned by
+      the caller's object variable; the extra ref permanently bumped the base
+      object's refcount on every `@o.member` read. The `finally Base.Release`
+      correctly drops the temporary ref from `EvalExpression`. Behavior-neutral
+      for all existing tests (94/94 green); added PASS48 conformance pinning
+      `@` member/index reads and a 2000-iteration loop that would crash if the
+      leak were severe. The remaining R-09 subtasks (cycle collector, heap-growth
+      regression test, dtor-for-cycles) are deferred — they require a design
+      decision and are not simple bug fixes.
+Decision: PARTIAL — `@` leak fixed (simple bug fix, no design change); cycle
+collector decision deferred to a future session (needs owner input on approach).
 
 #### R-10 `[ROBUST]` Recursion depth guard
 Subtasks:
