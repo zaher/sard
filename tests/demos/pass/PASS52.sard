@@ -1,0 +1,51 @@
+// PASS52: integer/currency overflow policy (R-11). The default policy is
+// opError: arithmetic that exceeds the 64-bit range raises a catchable
+// ESardError instead of silently wrapping. In-range arithmetic is unaffected.
+
+maxi = 9223372036854775807      // largest Int64
+mini = 0 - maxi - 1             // smallest Int64
+
+// Addition overflow raises and is catchable
+try {
+    x = maxi + 1
+    print("FAIL: no error")
+} catch (e) {
+    print("add overflow caught")
+}
+
+// Subtraction underflow raises and is catchable
+try {
+    y = mini - 1
+    print("FAIL: no error")
+} catch (e) {
+    print("sub overflow caught")
+}
+
+// Multiplication overflow raises and is catchable
+try {
+    z = maxi * 2
+    print("FAIL: no error")
+} catch (e) {
+    print("mul overflow caught")
+}
+
+// Unary minus on the smallest value raises and is catchable
+try {
+    w = -mini
+    print("FAIL: no error")
+} catch (e) {
+    print("neg overflow caught")
+}
+
+// Compound assignment += / -= route through the same policy
+try {
+    a = maxi
+    a += 1
+    print("FAIL: no error")
+} catch (e) {
+    print("+= overflow caught")
+}
+
+// In-range arithmetic is unaffected by the policy
+print("in-range:", 2 + 3, 10 - 4, 6 * 7)
+print("done")

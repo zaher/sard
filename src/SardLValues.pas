@@ -450,15 +450,52 @@ begin
      (Node.Right.Right.FloatValue >= -1e-15) and
       (Node.Right.Right.FloatValue <= 1e-15) then
   begin
-    if Node.Right.Op = '+' then
-      Existing.IntValue := Existing.IntValue + Node.Right.Right.IntValue
+    { Fast in-place accumulator update. This bypasses ApplyOperator, so the
+      overflow policy (R-11) must be applied here too: under opError an
+      overflow raises before the slot is mutated. Under opPromote we cannot
+      mutate an integer slot into a number in place, so we fall through to the
+      general path (which evaluates the RHS and stores the result correctly).
+      Only opWrap may mutate in place. }
+    if SardOperators.Int64AddOverflows(Existing.IntValue,
+        Node.Right.Right.IntValue) or
+       SardOperators.Int64SubOverflows(Existing.IntValue,
+        Node.Right.Right.IntValue) then
+    begin
+      if Runtime.OverflowPolicy = opError then
+      begin
+        if Node.Right.Op = '+' then SardOperators.RaiseOverflow('+')
+        else SardOperators.RaiseOverflow('-');
+      end
+      else if Runtime.OverflowPolicy = opPromote then
+      begin
+        { Fall through to the general path below; it evaluates the RHS binary
+          expression (policy-aware) and stores the resulting number. }
+      end
+      else
+      begin
+        { opWrap: mutate in place with the wrapped Int64 result. }
+        if Node.Right.Op = '+' then
+          Existing.IntValue := Existing.IntValue + Node.Right.Right.IntValue
+        else
+          Existing.IntValue := Existing.IntValue - Node.Right.Right.IntValue;
+        Result := Existing;
+        Result.AddRef;
+        if OwnerOwned then Owner.Release;
+        Exit;
+      end;
+    end
     else
-      Existing.IntValue := Existing.IntValue - Node.Right.Right.IntValue;
-    Result := Existing;
-    Result.AddRef;
-    if OwnerOwned then
-      Owner.Release;
-    Exit;
+    begin
+      { No overflow: mutate in place regardless of policy. }
+      if Node.Right.Op = '+' then
+        Existing.IntValue := Existing.IntValue + Node.Right.Right.IntValue
+      else
+        Existing.IntValue := Existing.IntValue - Node.Right.Right.IntValue;
+      Result := Existing;
+      Result.AddRef;
+      if OwnerOwned then Owner.Release;
+      Exit;
+    end;
   end;
 
   { Accountant calculator mode at top level: check RHS pattern }

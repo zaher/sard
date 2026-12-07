@@ -1,0 +1,7 @@
+add overflow caught
+sub overflow caught
+mul overflow caught
+neg overflow caught
++= overflow caught
+in-range: 5 6 42
+done

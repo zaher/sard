@@ -12,12 +12,22 @@ uses
 
 { Pure value helpers. These do not depend on TInterpreter state. }
 function IsImmutableKind(K: TValueKind): Boolean; inline;
-function ApplyOperator(const Op: string; Left, Right: TSardValue): TSardValue;
-function ApplyUnary(const Op: string; Operand: TSardValue): TSardValue;
+function ApplyOperator(const Op: string; Left, Right: TSardValue;
+  Policy: TOverflowPolicy): TSardValue;
+function ApplyUnary(const Op: string; Operand: TSardValue;
+  Policy: TOverflowPolicy): TSardValue;
 function CoerceValue(Value: TSardValue; const TargetType: string): TSardValue;
 function IsTruthy(Value: TSardValue): Boolean; inline;
 function ObjectsEqual(A, B: TSardValue): Boolean;
 function CompareValues(A, B: TSardValue): Integer;
+
+{ R-11 overflow detection, exported so other units that perform integer
+  arithmetic outside ApplyOperator (the +=/-= fast accumulator path in
+  SardLValues, inc/dec in SardEval) can apply the same overflow policy. }
+function Int64AddOverflows(A, B: Int64): Boolean; inline;
+function Int64SubOverflows(A, B: Int64): Boolean; inline;
+function Int64MulOverflows(A, B: Int64): Boolean; inline;
+procedure RaiseOverflow(const Op: string); inline;
 
 implementation
 
@@ -28,7 +38,67 @@ begin
             (K = vkCurrency) or (K = vkDate) or (K = vkRawArg);
 end;
 
-function ApplyOperator(const Op: string; Left, Right: TSardValue): TSardValue;
+{ R-11 integer/currency overflow detection. These detect when an Int64
+  +, -, or * exceeds the 64-bit signed range. FPC/Delphi do not trap the
+  overflow, so we check the operands/signs before or after the operation. }
+
+function Int64AddOverflows(A, B: Int64): Boolean; inline;
+var
+  R: Int64;
+begin
+  { Same signs and result flips sign -> overflow. }
+  R := A + B;
+  Result := (A > 0) and (B > 0) and (R < 0) or
+            (A < 0) and (B < 0) and (R > 0);
+end;
+
+function Int64SubOverflows(A, B: Int64): Boolean; inline;
+var
+  R: Int64;
+begin
+  { A - B == A + (-B). Overflow happens when A and B have opposite signs and
+    the result takes A's sign (i.e. -B pushed A past the boundary in the
+    same direction as A). Guard the case where B = minInt64 (its negation
+    overflows): A - minInt64 = A + 2^63 overflows iff A < 0. }
+  if B = Low(Int64) then
+    Result := A < 0
+  else
+  begin
+    R := A - B;
+    Result := (A > 0) and (B < 0) and (R < 0) or
+              (A < 0) and (B > 0) and (R > 0);
+  end;
+end;
+
+function Int64MulOverflows(A, B: Int64): Boolean; inline;
+var
+  R: Int64;
+begin
+  { Division-based check; guard A = 0 (never overflows) and the minInt64 * -1
+    case (A = low and B = -1 overflows). }
+  if (A = 0) or (B = 0) then
+    Result := False
+  else if (A = Low(Int64)) and (B = -1) then
+    Result := True
+  else if (A = -1) and (B = Low(Int64)) then
+    Result := True
+  else
+  begin
+    R := A * B;
+    Result := (R div A <> B);
+  end;
+end;
+
+{ R-11: raise the catchable overflow error for the opError policy. The
+  opPromote and opWrap policies are handled by the caller (promote builds a
+  float; wrap uses the wrapped Int64 result), so this only covers opError. }
+procedure RaiseOverflow(const Op: string); inline;
+begin
+  raise ESardError.CreateFmt('Integer overflow in %s (exceeds 64-bit range)', [Op]);
+end;
+
+function ApplyOperator(const Op: string; Left, Right: TSardValue;
+  Policy: TOverflowPolicy): TSardValue;
 var
   D1, D2: Double;
   Diff: Double;
@@ -41,17 +111,77 @@ begin
   IsCurr := (Left.Kind = vkCurrency) or (Right.Kind = vkCurrency);
   if IsCurr then
   begin
+    { Currency is Int64 micro-units (value * 1e6). + and - add/subtract the
+      micro-unit counts directly. * and / scale by 1e6 to keep six decimals,
+      which can itself overflow the intermediate product. Overflow policy (R-11)
+      applies: opError raises, opWrap keeps the Int64 result, and opPromote
+      falls back to an exact `number` (double) so the computation continues
+      without a silent wrap. }
     Result := TSardValue.Create;
     if Left.Kind = vkCurrency then CV1 := Left.CurrencyValue else CV1 := Left.IntValue * 1000000;
     if Right.Kind = vkCurrency then CV2 := Right.CurrencyValue else CV2 := Right.IntValue * 1000000;
     Result.Kind := vkCurrency;
-    if Op = '+' then Result.CurrencyValue := CV1 + CV2
-    else if Op = '-' then Result.CurrencyValue := CV1 - CV2
-    else if Op = '*' then Result.CurrencyValue := (CV1 * CV2) div 1000000
-    else if Op = '/' then
+    if Op = '+' then
+    begin
+      if Int64AddOverflows(CV1, CV2) then
+      begin
+        if Policy = opError then RaiseOverflow('+')
+        else if Policy = opPromote then
         begin
-          if CV2 = 0 then raise ESardError.Create('Division by zero');
-          Result.CurrencyValue := (CV1 * 1000000) div CV2;
+          { Compute from the original operands as doubles: CV1 + CV2 already
+            wrapped in Int64, so it cannot be used here. }
+          Result.Kind := vkNumber;
+          Result.FloatValue := (Double(CV1) + Double(CV2)) / 1000000;
+          Exit;
+        end;
+      end;
+      Result.CurrencyValue := CV1 + CV2;
+    end
+    else if Op = '-' then
+    begin
+      if Int64SubOverflows(CV1, CV2) then
+      begin
+        if Policy = opError then RaiseOverflow('-')
+        else if Policy = opPromote then
+        begin
+          Result.Kind := vkNumber;
+          Result.FloatValue := (Double(CV1) - Double(CV2)) / 1000000;
+          Exit;
+        end;
+      end;
+      Result.CurrencyValue := CV1 - CV2;
+    end
+    else if Op = '*' then
+    begin
+      { currency * scalar: scale the product by 1e6. Check the full product
+        CV1*CV2 (not the pre-divide intermediate) for overflow. }
+      if Int64MulOverflows(CV1, CV2) then
+      begin
+        if Policy = opError then RaiseOverflow('*')
+        else if Policy = opPromote then
+        begin
+          Result.Kind := vkNumber;
+          Result.FloatValue := (Double(CV1) / 1000000) * (Double(CV2) / 1000000) * 1000000;
+          Exit;
+        end;
+      end;
+      Result.CurrencyValue := (CV1 * CV2) div 1000000;
+    end
+    else if Op = '/' then
+    begin
+      if CV2 = 0 then raise ESardError.Create('Division by zero');
+      { currency / scalar: scale the numerator by 1e6. }
+      if Int64MulOverflows(CV1, 1000000) then
+      begin
+        if Policy = opError then RaiseOverflow('/')
+        else if Policy = opPromote then
+        begin
+          Result.Kind := vkNumber;
+          Result.FloatValue := (Double(CV1) / 1000000) / (Double(CV2) / 1000000);
+          Exit;
+        end;
+      end;
+      Result.CurrencyValue := (CV1 * 1000000) div CV2;
     end
     else if Op = 'mod' then Result.CurrencyValue := CV1 mod CV2
     else if Op = '^' then Result.CurrencyValue := Round(Power(CV1 / 1000000, CV2 / 1000000) * 1000000)
@@ -158,12 +288,58 @@ begin
   end;
 
   { Integer arithmetic: route through the small-int cache so common results
-    (counters, n-1, n-2, small sums) return shared singletons with no alloc. }
+    (counters, n-1, n-2, small sums) return shared singletons with no alloc.
+    +, -, * can exceed the Int64 range; the overflow policy (R-11) decides what
+    happens: opError raises a catchable error, opWrap keeps the wrapped Int64
+    result (the historical behavior), and opPromote returns an exact `number`
+    (double) instead so the computation continues. }
   I1 := Left.IntValue;
   I2 := Right.IntValue;
-  if Op = '+' then Result := IntegerValue(I1 + I2)
-  else if Op = '-' then Result := IntegerValue(I1 - I2)
-  else if Op = '*' then Result := IntegerValue(I1 * I2)
+  if Op = '+' then
+  begin
+    if Int64AddOverflows(I1, I2) then
+    begin
+      if Policy = opError then RaiseOverflow('+')
+      else if Policy = opPromote then
+      begin
+        Result := TSardValue.Create;
+        Result.Kind := vkNumber;
+        Result.FloatValue := Double(I1) + Double(I2);
+        Exit;
+      end;
+    end;
+    Result := IntegerValue(I1 + I2);
+  end
+  else if Op = '-' then
+  begin
+    if Int64SubOverflows(I1, I2) then
+    begin
+      if Policy = opError then RaiseOverflow('-')
+      else if Policy = opPromote then
+      begin
+        Result := TSardValue.Create;
+        Result.Kind := vkNumber;
+        Result.FloatValue := Double(I1) - Double(I2);
+        Exit;
+      end;
+    end;
+    Result := IntegerValue(I1 - I2);
+  end
+  else if Op = '*' then
+  begin
+    if Int64MulOverflows(I1, I2) then
+    begin
+      if Policy = opError then RaiseOverflow('*')
+      else if Policy = opPromote then
+      begin
+        Result := TSardValue.Create;
+        Result.Kind := vkNumber;
+        Result.FloatValue := Double(I1) * Double(I2);
+        Exit;
+      end;
+    end;
+    Result := IntegerValue(I1 * I2);
+  end
   else if Op = '/' then
   begin
     if I2 = 0 then raise ESardError.Create('Division by zero');
@@ -182,7 +358,8 @@ begin
     raise ESardError.CreateFmt('Unsupported operator %s', [Op]);
 end;
 
-function ApplyUnary(const Op: string; Operand: TSardValue): TSardValue;
+function ApplyUnary(const Op: string; Operand: TSardValue;
+  Policy: TOverflowPolicy): TSardValue;
 begin
   if Op = '-' then
   begin
@@ -192,8 +369,40 @@ begin
       Result.Kind := vkNumber;
       Result.FloatValue := -Operand.FloatValue;
     end
+    else if Operand.Kind = vkCurrency then
+    begin
+      { Negating a currency is exact in micro-units unless it is minInt64. }
+      if Operand.CurrencyValue = Low(Int64) then
+      begin
+        if Policy = opError then RaiseOverflow('-')
+        else if Policy = opPromote then
+        begin
+          Result := TSardValue.Create;
+          Result.Kind := vkNumber;
+          Result.FloatValue := -Double(Operand.CurrencyValue) / 1000000;
+          Exit;
+        end;
+      end;
+      Result := TSardValue.Create;
+      Result.Kind := vkCurrency;
+      Result.CurrencyValue := -Operand.CurrencyValue;
+    end
     else
+    begin
+      { Unary minus on an integer overflows only at minInt64. }
+      if Operand.IntValue = Low(Int64) then
+      begin
+        if Policy = opError then RaiseOverflow('-')
+        else if Policy = opPromote then
+        begin
+          Result := TSardValue.Create;
+          Result.Kind := vkNumber;
+          Result.FloatValue := -Double(Operand.IntValue);
+          Exit;
+        end;
+      end;
       Result := IntegerValue(-Operand.IntValue);
+    end;
     Exit;
   end;
   if Op = '+' then

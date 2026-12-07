@@ -1,0 +1,26 @@
+// overflow: wrap
+// PASS53: the opWrap overflow policy (R-11) keeps the historical Int64
+// wraparound behavior: arithmetic that exceeds the 64-bit range wraps to the
+// other end silently, with no error. The host selects this via
+// --overflow=wrap (the directive above pins it for this test).
+
+maxi = 9223372036854775807
+mini = 0 - maxi - 1
+
+// Addition wraps to the most-negative value
+print("maxi + 1 =", maxi + 1)
+
+// Subtraction underflow wraps to the most-positive value
+print("mini - 1 =", mini - 1)
+
+// Multiplication wraps
+print("maxi * 2 =", maxi * 2)
+
+// Wrapped values stay usable (no error raised)
+x = maxi + 1
+print("wrapped < 0 =", x < 0)
+print("wrapped + 1 =", x + 1)
+
+// In-range arithmetic is unchanged
+print("in-range:", 2 + 3, 10 - 4, 6 * 7)
+print("done")

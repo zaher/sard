@@ -1,0 +1,5 @@
+// ERR35: the default overflow policy (opError, R-11) raises a catchable error
+// when integer arithmetic exceeds the 64-bit range, instead of silently
+// wrapping. Left uncaught here, it terminates the program with a clean message.
+maxi = 9223372036854775807
+maxi + 1

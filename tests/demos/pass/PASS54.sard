@@ -1,0 +1,27 @@
+// overflow: promote
+// PASS54: the opPromote overflow policy (R-11) promotes an overflowing
+// integer result to a `number` (double) instead of wrapping or raising. The
+// mathematical value is preserved (approximately, past 2^53) and the
+// computation continues. The host selects this via --overflow=promote (the
+// directive above pins it for this test).
+
+maxi = 9223372036854775807
+mini = 0 - maxi - 1
+
+// Addition promotes to a number rather than wrapping
+print("maxi + 1 is number =", (maxi + 1) == number)
+print("maxi + 1 > 0 =", (maxi + 1) > 0)
+
+// Subtraction underflow promotes
+print("mini - 1 is number =", (mini - 1) == number)
+
+// Multiplication promotes
+print("maxi * 2 is number =", (maxi * 2) == number)
+
+// Unary minus on the smallest value promotes
+print("-mini is number =", (-mini) == number)
+
+// In-range integer arithmetic stays an integer (no promotion)
+print("in-range is integer =", (2 + 3) == integer)
+print("in-range:", 2 + 3, 10 - 4, 6 * 7)
+print("done")

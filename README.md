@@ -30,7 +30,14 @@ sard file.sard [args...]   run a script (extra parameters land in `args`)
 sard - [args...]           read one full script from standard input
 sard                       piped input runs as a script; otherwise REPL
 sard -i                    force the interactive REPL
+sard --overflow=<p> ...    set the integer/currency overflow policy (error|wrap|promote)
 ```
+
+The `--overflow=` flag is a host option, not script syntax. It chooses what
+happens when `integer` or `currency` arithmetic exceeds the 64-bit range:
+`error` (default) raises a catchable error, `wrap` keeps the historical silent
+Int64 wraparound, and `promote` converts the result to a `number`. An embedding
+host sets `Interp.OverflowPolicy` directly instead. See GRAMMAR.md §12.3.
 
 In the REPL, a buffer with unclosed brackets or strings (or ending in
 `else` / `catch` / `finally`) keeps reading continuation lines. A top-level

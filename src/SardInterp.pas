@@ -21,6 +21,8 @@ type
       invocations; FRecursionLimit is the maximum allowed (0 = disabled). }
     FRecursionDepth: Integer;
     FRecursionLimit: Integer;
+    { Integer/currency overflow policy (R-11); defaults to opError. }
+    FOverflowPolicy: TOverflowPolicy;
     FReturnValue: TSardValue;
     FHasReturn: Boolean;
     FExitValue: TSardValue;
@@ -95,6 +97,8 @@ type
     procedure SetRecursionDepth(Value: Integer); override;
     function GetRecursionLimit: Integer; override;
     procedure SetRecursionLimit(Value: Integer); override;
+    function GetOverflowPolicy: TOverflowPolicy; override;
+    procedure SetOverflowPolicy(Value: TOverflowPolicy); override;
     function GetReturnValue: TSardValue; override;
     procedure SetReturnValue(Value: TSardValue); override;
     function GetHasReturn: Boolean; override;
@@ -123,6 +127,9 @@ begin
     Windows stack, so 5000 leaves headroom. Hosts may override via
     RecursionLimit; 0 disables the guard. }
   FRecursionLimit := 5000;
+  { Integer/currency overflow default (R-11): raise a catchable error rather
+    than silently wrapping. Hosts may override via OverflowPolicy. }
+  FOverflowPolicy := opError;
   FReturnValue := nil;
   FHasReturn := False;
   FExitValue := nil;
@@ -243,6 +250,16 @@ end;
 procedure TInterpreter.SetRecursionLimit(Value: Integer);
 begin
   FRecursionLimit := Value;
+end;
+
+function TInterpreter.GetOverflowPolicy: TOverflowPolicy;
+begin
+  Result := FOverflowPolicy;
+end;
+
+procedure TInterpreter.SetOverflowPolicy(Value: TOverflowPolicy);
+begin
+  FOverflowPolicy := Value;
 end;
 
 function TInterpreter.GetReturnValue: TSardValue;

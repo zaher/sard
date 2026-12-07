@@ -48,6 +48,11 @@ type
     procedure SetRecursionDepth(Value: Integer); virtual; abstract;
     function GetRecursionLimit: Integer; virtual; abstract;
     procedure SetRecursionLimit(Value: Integer); virtual; abstract;
+    { Integer/currency overflow policy (R-11). Read by ApplyOperator to decide
+      whether Int64 arithmetic that exceeds its range wraps, raises a catchable
+      error, or promotes to a number. Host-configurable; defaults to opError. }
+    function GetOverflowPolicy: TOverflowPolicy; virtual; abstract;
+    procedure SetOverflowPolicy(Value: TOverflowPolicy); virtual; abstract;
   public
     function NewValue: TSardValue; virtual; abstract;
     function NewScope(Parent: TSardValue): TSardValue; virtual; abstract;
@@ -78,6 +83,7 @@ type
     property ContinueDepth: Integer read GetContinueDepth write SetContinueDepth;
     property RecursionDepth: Integer read GetRecursionDepth write SetRecursionDepth;
     property RecursionLimit: Integer read GetRecursionLimit write SetRecursionLimit;
+    property OverflowPolicy: TOverflowPolicy read GetOverflowPolicy write SetOverflowPolicy;
     property ReturnValue: TSardValue read GetReturnValue write SetReturnValue;
     property HasReturn: Boolean read GetHasReturn write SetHasReturn;
     property ExitValue: TSardValue read GetExitValue write SetExitValue;

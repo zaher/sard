@@ -411,11 +411,11 @@ frames on a default Windows stack). The error is catchable by `try`/`catch`.
 Documented in `GRAMMAR.md` §12.3. Conformance: PASS49 (legitimate recursion),
 PASS50 (catchable), ERR32 (uncaught friendly error). Suite green 97/97.
 
-#### R-11 `[ROBUST]` Integer overflow policy — **INVESTIGATED, awaiting owner decision**
+#### R-11 `[ROBUST]` Integer overflow policy — **DONE 2026-12-07 (configurable policy, default error)**
 Subtasks:
-- [ ] Decide: catchable error vs promote to `number` vs wrap (document whichever)
-- [ ] Implement in `ApplyOperator` (`SardOperators.pas:160-183`)
-- [ ] PASS/ERR cases; document in `GRAMMAR.md`
+- [x] Decide: catchable error vs promote to `number` vs wrap (document whichever)
+- [x] Implement in `ApplyOperator` (`SardOperators.pas:160-183`)
+- [x] PASS/ERR cases; document in `GRAMMAR.md`
 
 **Current behavior (verified 2026-12-07):** integer arithmetic silently wraps
 around at Int64 boundaries — no check, no promotion, no error:
@@ -437,8 +437,32 @@ produce *different language semantics*:
    Int64 wraparound as intended. Zero risk, but leaves the "dangerous for the
    accountant audience" concern (REVIEW01 §2.9) unaddressed.
 
-Decision: ______ (owner to pick a policy; then implement in `ApplyOperator` +
-PASS/ERR cases + `GRAMMAR.md` documentation.)
+Decision: ACCEPT — **configurable policy via a host property, default `opError`.**
+Owner answers: default = **error**; set via **host property** (no script-level
+syntax); scope = **integer + currency** (both Int64). Implemented as
+`TOverflowPolicy = (opWrap, opError, opPromote)` in `SardTypes.pas`, exposed as
+`TInterpreter.OverflowPolicy` (default `opError`) and an abstract property on
+`TSardRuntime`. `ApplyOperator` / `ApplyUnary` now take a `Policy` parameter and
+detect Int64 overflow for `+ - *` (and unary `-`), branching: `opError` raises
+catchable `ESardError` `Integer overflow in <op> (exceeds 64-bit range)`;
+`opWrap` keeps the wrapped Int64 result; `opPromote` returns a `number` (double)
+computed from the original operands (never the wrapped sum). Currency (`+ - * /`)
+is covered too, with the promote path computing from `Double(CV)` so the wrapped
+intermediate is never used. The `+=` / `-=` compound-assignment fast path in
+`SardLValues.pas` (which bypasses `ApplyOperator`) also applies the policy; under
+`opPromote` it falls through to the general path so the result is stored as a
+number. Overflow helpers (`Int64AddOverflows` / `Int64SubOverflows` /
+`Int64MulOverflows` / `RaiseOverflow`) are exported from `SardOperators` for
+reuse. The console host selects the policy with `--overflow=error|wrap|promote`
+(a host flag, not language surface); embedders assign `Interp.OverflowPolicy`.
+**Scope note:** `++` / `--` inc/dec are left at their historical wrap behavior
+(out of the `ApplyOperator` scope the subtask names; near-Int64-max counters are
+not a realistic overflow site). Documented in `GRAMMAR.md` §12.3 and `README.md`
+Running Sard. Conformance: PASS52 (default error, catchable), PASS53 (wrap),
+PASS54 (promote), ERR35 (uncaught integer), ERR36 (uncaught currency). Suite
+green 105/100; no regressions. Test harness (`tests/run_tests.ps1`) learned to
+honor a `// overflow: <policy>` first-line directive so wrap/promote cases run
+under the right policy.
 
 #### R-12 `[ROBUST]` Accountant-mode safety nets (design preserved — see D-03)
 Subtasks (only if ACCEPT; design itself is untouched):

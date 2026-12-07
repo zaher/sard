@@ -2942,6 +2942,7 @@ All errors are reported through the single exception class `ESardError` (`src/Sa
 - Invalid array index
 - Type mismatch in operations
 - Recursion limit exceeded (see below)
+- Integer/currency overflow (see below)
 
 **Recursion depth guard.** User-defined callables are tracked by a nesting-depth
 counter. When the depth exceeds the configured `RecursionLimit` (default **5000**,
@@ -2953,6 +2954,32 @@ The limit is set low enough that the guard fires before the native stack gives o
 a default Windows stack; hosts that embed the interpreter and run on a larger stack may
 raise it. See `tests/demos/pass/PASS49.sard` (legitimate recursion), `PASS50.sard`
 (catchable), and `tests/demos/err/ERR32.sard` (uncaught).
+
+**Integer/currency overflow policy.** `integer` and `currency` are both stored as
+64-bit signed integers (currency in micro-units, value × 1,000,000), so `+`, `-`,
+`*` and unary `-` can exceed the 64-bit range. What happens then is decided by a
+host-configurable **overflow policy** (`TInterpreter.OverflowPolicy`, type
+`TOverflowPolicy`); the language itself has no overflow syntax. The three policies:
+
+- **`opError` (default)** — raises the catchable error
+  `Integer overflow in <op> (exceeds 64-bit range)`. Safest for correctness: a
+  financial total can never silently flip sign. A `try`/`catch` intercepts it.
+- **`opWrap`** — keeps the historical Int64 behavior: the result wraps around to
+  the other end of the range silently (e.g. `maxi + 1` becomes the most-negative
+  value). No error is raised.
+- **`opPromote`** — converts the overflowing result to a `number` (double), so the
+  computation continues without a silent wrap. Past 2^53 (~9 quadrillion) the value
+  is no longer exact, but its approximate magnitude is preserved.
+
+The policy applies to integer and currency arithmetic in `ApplyOperator` /
+`ApplyUnary` (binary `+ - * /`, unary `-`) and to the `+=` / `-=` compound
+assignment fast path. It does **not** change `/` or `mod` (which already produce a
+`number` or are exact) or arithmetic that stays in range. The console host selects
+the policy with `--overflow=error|wrap|promote`; an embedding host assigns
+`Interp.OverflowPolicy` directly before running. See `tests/demos/pass/PASS52.sard`
+(default error, catchable), `PASS53.sard` (wrap), `PASS54.sard` (promote), and
+`tests/demos/err/ERR35.sard` / `ERR36.sard` (uncaught integer and currency
+overflow).
 
 ---
 

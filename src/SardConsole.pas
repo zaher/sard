@@ -24,6 +24,28 @@ uses
   Windows;
 {$ENDIF}
 
+{ Host-selected integer/currency overflow policy (R-11). The language itself has
+  no overflow syntax; a host (here, the console) chooses the policy before the
+  script runs. opError is the default. Set via the --overflow=<policy> command
+  line flag or, for embedders, by assigning Interp.OverflowPolicy directly. }
+var
+  HostOverflowPolicy: TOverflowPolicy = opError;
+
+{ Parse a policy name (case-insensitive) into a TOverflowPolicy. Returns False
+  for an unknown name so the caller can report it. }
+function ParseOverflowPolicy(const S: string; out Policy: TOverflowPolicy): Boolean;
+begin
+  if SameText(S, 'error') then
+    Policy := opError
+  else if SameText(S, 'wrap') then
+    Policy := opWrap
+  else if SameText(S, 'promote') then
+    Policy := opPromote
+  else
+    Exit(False);
+  Result := True;
+end;
+
 { Prepare the console for UTF-8 output.
 
   Sard treats source text and string values as UTF-8 byte strings. Two
@@ -184,6 +206,7 @@ begin
           if Length(ScriptArgs) > 0 then
             Interp.SetProgramArgs(ScriptArgs);
           Interp.ScriptDir := BaseDir;
+          Interp.OverflowPolicy := HostOverflowPolicy;
           { Mark the entry script so a run cycle that re-enters it is caught
             by the active-file guard instead of overflowing the stack. }
           Interp.EnterScript(EntryFile);
@@ -223,6 +246,7 @@ begin
     if Length(ScriptArgs) > 0 then
       Interp.SetProgramArgs(ScriptArgs);
     Interp.ScriptDir := GetCurrentDir;
+    Interp.OverflowPolicy := HostOverflowPolicy;
     Buf := '';
     while True do
     begin
@@ -280,41 +304,59 @@ procedure Run;
 var
   Source, FileName: string;
   ScriptArgs: array of string;
-  I: Integer;
+  RawArgs: array of string;
+  I, N: Integer;
+  Policy: TOverflowPolicy;
 begin
-  SetLength(ScriptArgs, 0);
-  if (ParamCount >= 1) and (ParamStr(1) = '-i') then
+  { Collect all parameters, pulling out a host --overflow=<policy> flag (R-11)
+    before anything else so it applies to whichever run mode follows. The flag
+    is a host option, not script language surface. The remaining parameters
+    become ScriptArgs in their original order. }
+  SetLength(RawArgs, ParamCount);
+  for I := 1 to ParamCount do
+    RawArgs[I - 1] := ParamStr(I);
+
+  N := 0;
+  SetLength(ScriptArgs, ParamCount);
+  for I := 0 to High(RawArgs) do
   begin
-    { sard -i: force the REPL even with redirected input. }
-    if ParamCount > 1 then
+    if SameText(Copy(RawArgs[I], 1, Length('--overflow=')), '--overflow=') then
     begin
-      SetLength(ScriptArgs, ParamCount - 1);
-      for I := 2 to ParamCount do
-        ScriptArgs[I - 2] := ParamStr(I);
+      if not ParseOverflowPolicy(Copy(RawArgs[I], Length('--overflow=') + 1,
+          MaxInt), Policy) then
+        raise ESardError.CreateFmt(
+          'Unknown overflow policy ''%s'' (use error, wrap, or promote)',
+          [Copy(RawArgs[I], Length('--overflow=') + 1, MaxInt)]);
+      HostOverflowPolicy := Policy;
+    end
+    else
+    begin
+      ScriptArgs[N] := RawArgs[I];
+      Inc(N);
     end;
+  end;
+  SetLength(ScriptArgs, N);
+
+  if (N >= 1) and (ScriptArgs[0] = '-i') then
+  begin
+    { sard -i: force the REPL even with redirected input. Drop the -i flag and
+      pass the rest as script args. }
+    Delete(ScriptArgs, 0, 1);
     RunREPL(ScriptArgs);
   end
-  else if (ParamCount >= 1) and (ParamStr(1) <> '-') then
+  else if (N >= 1) and (ScriptArgs[0] <> '-') then
   begin
-    FileName := ParamStr(1);
+    FileName := ScriptArgs[0];
     Source := LoadSourceFile(FileName);
-    if ParamCount > 1 then
-    begin
-      SetLength(ScriptArgs, ParamCount - 1);
-      for I := 2 to ParamCount do
-        ScriptArgs[I - 2] := ParamStr(I);
-    end;
+    { Drop the script filename; the remaining parameters are the script args. }
+    Delete(ScriptArgs, 0, 1);
     RunScript(Source, ExtractFilePath(FileName), FileName, ScriptArgs);
   end
-  else if (ParamCount >= 1) or (not StdinIsInteractive) then
+  else if (N >= 1) or (not StdinIsInteractive) then
   begin
     { sard -  or  piped input: run standard input as one script. }
-    if ParamCount > 1 then
-    begin
-      SetLength(ScriptArgs, ParamCount - 1);
-      for I := 2 to ParamCount do
-        ScriptArgs[I - 2] := ParamStr(I);
-    end;
+    if N >= 1 then
+      Delete(ScriptArgs, 0, 1);
     RunScript(ReadStdinAll, GetCurrentDir, '', ScriptArgs);
   end
   else

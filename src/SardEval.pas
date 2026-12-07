@@ -275,7 +275,8 @@ begin
       else if Node.Op = '>=' then
         Result := BooleanValue(SardOperators.CompareValues(Left, Right) >= 0)
       else
-        Result := SardOperators.ApplyOperator(Node.Op, Left, Right);
+        Result := SardOperators.ApplyOperator(Node.Op, Left, Right,
+          Runtime.OverflowPolicy);
     finally
       Right.Release;
     end;
@@ -307,7 +308,7 @@ begin
   end;
   Operand := Runtime.EvalExpression(Node.Left, Scope);
   try
-    Result := SardOperators.ApplyUnary(Node.Op, Operand);
+    Result := SardOperators.ApplyUnary(Node.Op, Operand, Runtime.OverflowPolicy);
   finally
     Operand.Release;
   end;

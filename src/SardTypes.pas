@@ -57,6 +57,16 @@ type
     vkColor, vkCurrency, vkDate, vkArray, vkDictionary, vkObject, vkRawArg
   );
 
+  { Integer/currency overflow policy (R-11). Int64 arithmetic (integer and
+    currency, both stored as Int64) can exceed its range. The policy decides
+    what happens then:
+      opWrap    - silently wrap around (the historical behavior, Int64 semantics)
+      opError   - raise a catchable ESardError (default; safest for correctness)
+      opPromote - promote the result to a `number` (float), losing exactness
+                  past 2^53 but keeping the computation running.
+    Hosts choose via TInterpreter.OverflowPolicy. }
+  TOverflowPolicy = (opWrap, opError, opPromote);
+
   TASTNode = class;
   TASTNodeArray = array of TASTNode;
 

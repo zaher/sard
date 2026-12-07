@@ -1,0 +1,5 @@
+// ERR36: the default overflow policy (opError, R-11) also protects currency,
+// which is stored as Int64 micro-units. Adding two currency values near the
+// Int64 boundary overflows and raises a catchable error instead of wrapping.
+a = $9223372036854.775807
+a + a

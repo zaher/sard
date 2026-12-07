@@ -31,6 +31,33 @@ function Invoke-Sard([string]$Path) {
     }
 }
 
+# A test file may pin its integer/currency overflow policy (R-11) with a
+# first-line directive comment:  // overflow: error | wrap | promote
+# The harness then runs it with the matching --overflow=<policy> host flag.
+# Files without the directive run under the interpreter default (opError).
+function Get-OverflowDirective([string]$Path) {
+    if (-not (Test-Path $Path)) { return $null }
+    $first = Get-Content -Path $Path -TotalCount 1
+    if ($null -eq $first) { return $null }
+    if ($first -match '^\s*//\s*overflow:\s*(error|wrap|promote)\s*$') {
+        return $Matches[1]
+    }
+    return $null
+}
+
+function Invoke-SardWithPolicy([string]$Path) {
+    $policy = Get-OverflowDirective $Path
+    if ($policy) {
+        $raw = & $SardPath "--overflow=$policy" $Path 2>&1 | Out-String
+    } else {
+        $raw = & $SardPath $Path 2>&1 | Out-String
+    }
+    return @{
+        Output = (Normalize-Output $raw)
+        ExitCode = $LASTEXITCODE
+    }
+}
+
 function Run-Regression {
     $dir = Join-Path $PSScriptRoot 'regression'
     $files = @(Get-ChildItem $dir -Filter '*.sard' | Sort-Object Name)
@@ -42,7 +69,7 @@ function Run-Regression {
     foreach ($file in $files) {
         $script:total++
         $expectedPath = [System.IO.Path]::ChangeExtension($file.FullName, '.expected')
-        $result = Invoke-Sard $file.FullName
+        $result = Invoke-SardWithPolicy $file.FullName
 
         if ($UpdateExpected) {
             $utf8NoBom = New-Object System.Text.UTF8Encoding $false
@@ -109,7 +136,7 @@ function Run-Conformance {
     Write-Host '== Conformance (PASS) =='
     foreach ($file in $passFiles) {
         $script:total++
-        $result = Invoke-Sard $file.FullName
+        $result = Invoke-SardWithPolicy $file.FullName
         $expectedPath = [System.IO.Path]::ChangeExtension($file.FullName, '.expected')
 
         if ($result.ExitCode -ne 0) {
@@ -135,7 +162,7 @@ function Run-Conformance {
     Write-Host '== Conformance (ERR) =='
     foreach ($file in $errFiles) {
         $script:total++
-        $result = Invoke-Sard $file.FullName
+        $result = Invoke-SardWithPolicy $file.FullName
         $expectedPath = [System.IO.Path]::ChangeExtension($file.FullName, '.expected')
         $isKnownValid = $knownValid -contains $file.Name
 
