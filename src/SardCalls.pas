@@ -448,6 +448,24 @@ begin
     Result := Runtime.NewValue;
 end;
 
+{ R-06 type enforcement helper: True when the value's kind already matches the
+  declared type natively, so no coercion is required. Used to skip rebuilding an
+  identical value (and, for composites, to avoid a needless deep copy). The
+  scalar coercions (integer<->number<->string<->boolean, currency, date, color)
+  are handled by CoerceValue when this returns False. }
+function SameKindAsType(const AType: string; AKind: TValueKind): Boolean;
+begin
+  if SameText(AType, 'integer') then Result := AKind = vkInteger
+  else if SameText(AType, 'number') then Result := AKind = vkNumber
+  else if SameText(AType, 'string') then Result := AKind = vkString
+  else if SameText(AType, 'boolean') then Result := AKind = vkBoolean
+  else if SameText(AType, 'currency') then Result := AKind = vkCurrency
+  else if SameText(AType, 'date') then Result := AKind = vkDate
+  else if SameText(AType, 'color') then Result := AKind = vkColor
+  else
+    Result := False;   { unknown / composite type: force the CoerceValue path }
+end;
+
 function CallUserCallable(Runtime: TSardRuntime; Callable: TSardValue;
   Scope: TSardValue; CallBase: TSardValue; Args: TSardValueArray;
   Blocks: TASTNode): TSardValue;
@@ -455,7 +473,8 @@ var
   CallScope: TSardValue;
   I, J, OpenIdx: Integer;
   ParamName: string;
-  ArgValue, Arr, V: TSardValue;
+  ArgValue, Arr, V, Coerced: TSardValue;
+  ParamType, RetType: string;
   BlockNode: TASTNode;
   BlocksArray: TSardValue;
   BlockVal: TSardValue;
@@ -541,6 +560,51 @@ begin
         ArgValue := Runtime.NewValue;
         ArgValue.Kind := vkNull;
       end;
+
+      { Enforce a declared parameter type (R-06). An empty type means the
+        parameter is untyped and stays dynamic. Otherwise coerce the argument
+        to the declared type using the same CoerceValue rules as typed
+        variables, so `n: integer` receiving 3.14 truncates to 3 and a bad
+        value raises a catchable error. Composite types (array / object /
+        dictionary) only require a kind match — they are already deep-copied
+        by the binding above, so we verify rather than clone again. }
+      ParamType := '';
+      if (Callable.ParamTypes <> nil) and (I < Callable.ParamTypes.Count) then
+        ParamType := Callable.ParamTypes[I];
+      if (ParamType <> '') and (ArgValue <> nil) and (ArgValue.Kind <> vkNull) then
+      begin
+        if SameText(ParamType, 'array') then
+        begin
+          if ArgValue.Kind <> vkArray then
+            raise ESardError.CreateFmt('Argument %d: expected array, got %s',
+              [I + 1, ArgValue.KindName]);
+        end
+        else if SameText(ParamType, 'object') then
+        begin
+          if ArgValue.Kind <> vkObject then
+            raise ESardError.CreateFmt('Argument %d: expected object, got %s',
+              [I + 1, ArgValue.KindName]);
+        end
+        else if SameText(ParamType, 'dictionary') then
+        begin
+          if ArgValue.Kind <> vkDictionary then
+            raise ESardError.CreateFmt('Argument %d: expected dictionary, got %s',
+              [I + 1, ArgValue.KindName]);
+        end
+        else
+        begin
+          { Scalar / numeric / string / boolean / currency / date / color:
+            coerce through the shared rules; skip when the kind already
+            matches so we do not rebuild an identical value. }
+          if not SameKindAsType(ParamType, ArgValue.Kind) then
+          begin
+            Coerced := CoerceValue(ArgValue, ParamType);
+            ArgValue.Release;
+            ArgValue := Coerced;
+          end;
+        end;
+      end;
+
       CallScope.SetMember(ParamName, ArgValue);
       ArgValue.Release;
     end;
@@ -600,6 +664,42 @@ begin
       Runtime.SafeMode := SavedSafe;
     end;
     if Result = nil then Result := Runtime.NewValue;
+
+    { Enforce a declared return type (R-06). An empty ReturnType means the
+      callable is untyped and returns whatever the body produced. Otherwise
+      coerce the result to the declared type with the same rules as typed
+      variables / parameters, so a body that yields the wrong kind raises a
+      catchable error instead of leaking it to the caller. Composite types
+      (array / object / dictionary) only require a kind match. }
+    RetType := Callable.ReturnType;
+    if (RetType <> '') and (Result <> nil) and (Result.Kind <> vkNull) then
+    begin
+      if SameText(RetType, 'array') then
+      begin
+        if Result.Kind <> vkArray then
+          raise ESardError.CreateFmt('Return type mismatch: expected array, got %s',
+            [Result.KindName]);
+      end
+      else if SameText(RetType, 'object') then
+      begin
+        if Result.Kind <> vkObject then
+          raise ESardError.CreateFmt('Return type mismatch: expected object, got %s',
+            [Result.KindName]);
+      end
+      else if SameText(RetType, 'dictionary') then
+      begin
+        if Result.Kind <> vkDictionary then
+          raise ESardError.CreateFmt('Return type mismatch: expected dictionary, got %s',
+            [Result.KindName]);
+      end
+      else
+        if not SameKindAsType(RetType, Result.Kind) then
+        begin
+          Coerced := CoerceValue(Result, RetType);
+          Result.Release;
+          Result := Coerced;
+        end;
+    end;
   finally
     CallScope.Release;
   end;

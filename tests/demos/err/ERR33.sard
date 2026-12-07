@@ -1,0 +1,5 @@
+// ERR33: a declared parameter type is enforced (R-06). Passing a value that
+// cannot be coerced to the declared type raises a catchable error at call
+// time instead of being silently accepted.
+add : (a: integer, b: integer) { = a + b }
+add("World", 1)

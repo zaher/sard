@@ -412,6 +412,18 @@ sum : (values...) {
 print(sum(1, 2, 3, 4));   // 10
 ```
 
+Declared parameter and return types are **enforced at runtime** using the same
+coercion rules as typed variables: a compatible argument is converted
+(`n: integer` receiving `3.14` truncates to `3`), and a value that cannot be
+converted raises a catchable error. Leave a parameter or return type off to keep
+it dynamically typed.
+
+```sard
+count : integer (n: integer) { = n }
+count(3.14)        // 3   (coerced)
+count("World")     // error: Cannot convert string 'World' to integer
+```
+
 Parameterless callables can be invoked with or without parentheses:
 
 ```sard

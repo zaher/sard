@@ -1,0 +1,5 @@
+// ERR34: a declared return type is enforced (R-06). A callable whose body
+// yields a value that cannot be coerced to the declared return type raises a
+// catchable error instead of leaking the wrong kind to the caller.
+getInt : integer () { = [1, 2, 3] }
+getInt()

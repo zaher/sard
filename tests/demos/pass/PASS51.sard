@@ -1,0 +1,33 @@
+// PASS51: declared parameter and return types are enforced (R-06).
+// A declared type is honored at call time using the same coercion rules as
+// typed variables (GRAMMAR.md 3.1): compatible values are coerced, and an
+// untyped parameter or return stays dynamic.
+
+// Param coercion: float -> integer truncates
+count : integer (n: integer) { = n }
+print("count(3.14)", count(3.14))        // 3
+
+// Param coercion: numeric string -> integer
+parseInt : integer (s: integer) { = s + 1 }
+print("parseInt('41')", parseInt("41"))  // 42
+
+// Return coercion: integer -> number
+getNumber : number () { = 42 }
+print("getNumber()", getNumber())        // 42 (number)
+
+// Return coercion: integer division yields a number
+divide : number (a: number, b: number) { = a / b }
+print("divide(10,4)", divide(10, 4))     // 2.5
+
+// Untyped param stays dynamic
+dyn : (x) { = x }
+print("dyn(42)", dyn(42))
+print("dyn('hi')", dyn("hi"))
+print("dyn(3.14)", dyn(3.14))
+
+// Overload dispatch still uses types to pick the candidate
+pickInt : (x: integer) { = "int" }
+pickStr : (x: string)  { = "str" }
+print("pickInt(1)", pickInt(1))
+print("pickStr('a')", pickStr("a"))
+print("done")

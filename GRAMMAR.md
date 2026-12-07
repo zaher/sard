@@ -428,10 +428,12 @@ my.object.deep.value
 
 ## 3. Type System
 
-Sard supports **gradual typing** with strict type enforcement when type annotations are provided:
+Sard supports **gradual typing**: leave a value untyped and it stays dynamic, or declare a type and the runtime enforces it. Enforcement applies to **typed variables** (§3.1) and, since the types became load-bearing, to **declared callable parameter and return types** (§3.1, "Callable Objects"):
 
 - **Untyped variables** (`x = 10`): Dynamically typed — can hold any type and change types freely
 - **Typed variables** (`x : integer = 10`): Strictly typed — the variable maintains its declared type throughout its lifetime
+- **Untyped callables** (`f : (x) { ... }`): Parameters and return value stay dynamic
+- **Typed callables** (`f : integer (n: integer) { ... }`): Parameter and return types are coerced/checked at call time
 
 ### 3.1 Type Annotations and Enforcement
 
@@ -461,7 +463,29 @@ count : integer = 9.9      // valid: number -> integer (9, truncated)
 flag : boolean = 1         // valid: integer -> boolean (true, non-zero = true)
 ```
 
-**Callable Objects:** Callable parameters may include optional type annotations (`name : type`), and callable declarations may include an optional return type before the parameter list (`name : type (params) { ... }`). By default, these annotations serve as documentation and a hook for future static analysis; the runtime enforces types on variable declarations, but does not require callable parameter or return-type checks unless the implementation chooses to enforce them. If no type annotation is provided, the parameter or return value remains dynamically typed.
+**Callable Objects:** Callable parameters may include optional type annotations (`name : type`), and callable declarations may include an optional return type before the parameter list (`name : type (params) { ... }`). **These annotations are enforced at runtime**, using the same coercion rules as typed variables (§3.1):
+
+- **Parameters**: when a declared parameter type is present, each argument is coerced to that type before the body runs. A compatible value is converted (e.g. `n: integer` receiving `3.14` truncates to `3`; `"41"` converts to `41`); a value that cannot be converted raises the catchable error `Cannot convert <kind> to <type>` (or `Cannot convert string '<s>' to <type>`). Composite types (`array`, `object`, `dictionary`) require a kind match.
+- **Return type**: when a declared return type is present, the body's result is coerced to that type before it is handed to the caller; a non-convertible result raises the catchable error `Return type mismatch: expected <type>, got <kind>`.
+- **Untyped**: if no type annotation is provided (empty parameter type, or no return type), the parameter or return value remains dynamically typed — exactly as before. Untyped callables are unaffected by this enforcement.
+
+```sard
+count : integer (n: integer) { = n }
+count(3.14)        // 3  (float coerced to integer)
+count("41")        // 41 (numeric string coerced)
+count("World")     // ERROR: Cannot convert string 'World' to integer
+
+getNumber : number () { = 42 }
+getNumber()        // 42 (integer coerced to number)
+
+getInt : integer () { = [1, 2, 3] }
+getInt()           // ERROR: Cannot convert array to integer
+
+dyn : (x) { = x }  // untyped: stays dynamic
+dyn("anything")    // fine
+```
+
+Type annotations also participate in **overload dispatch**: when several callables share a name, the candidate whose declared parameter types best match the argument kinds is preferred (§8.x overloads). Enforcement and dispatch are independent — dispatch *picks* the overload, enforcement then *checks/coerces* the chosen one's types.
 
 ### 3.2 Type Expressions
 

@@ -94,12 +94,17 @@ compounds the `import` pollution problem.
 - `GRAMMAR.md §12` claims "line/column information where available" — runtime errors
   never have any.
 
-### 2.4 `[BUG]` Typed parameters and return types are not enforced
+### 2.4 `[BUG]` Typed parameters and return types are not enforced — **fixed 2026-12-07 (R-06, Option A)**
 
 README/§5.1 advertise `divide : number (a: number, b: number)`. Reality: `ParamTypes`
 is used solely for overload-dispatch scoring (`SardCalls.pas:83-104`); `ReturnType` is
 parsed and stored (`SardEval.pas:519`) but never checked at call time. Gradual typing
 is only implemented for typed *variables*.
+
+**Resolution (R-06):** declared parameter types are now coerced at argument binding and
+the declared return type is coerced on callable exit, via the shared `CoerceValue` rules
+used for typed variables. Empty type = untyped = dynamic. See R-06 for details and
+conformance (PASS51 / ERR33 / ERR34).
 
 ### 2.5 `[BUG]` §9.9 custom/named operators are not implemented
 
@@ -312,14 +317,31 @@ Subtasks:
         (`SardCalls.pas:185-186`); `ReturnType` is stored/copied but never checked at
         call time (no reference in `SardCalls.pas`). Confirms §2.4 / R-06 (types are
         advisory, not enforced). Recorded, not changed (R-06 decision pending).
-Decision: ______ (all three subtasks done; findings recorded. R-07/R-06 decisions still open)
+        **UPDATE 2026-12-07**: R-06 resolved as Option A — param/return types are now
+        enforced in `CallUserCallable` (binding + exit) via `CoerceValue`; see R-06.
+Decision: ______ (all three subtasks done; findings recorded. R-07 done Option B; R-06 done Option A.)
 
-#### R-06 `[BUG]` Enforce (or stop advertising) param/return types
+#### R-06 `[BUG]` Enforce (or stop advertising) param/return types — **DONE 2026-12-07 (Option A: enforce)**
 Subtasks:
-- [ ] Decide: runtime-enforce declared param types + return type on callable exit, or mark them advisory in docs
-- [ ] If enforce: check in `CallUserCallable` binding + return path; ERR cases for violations
-- [ ] Decide interaction with overloads (types already participate in scoring)
-Decision: ______
+- [x] Decide: runtime-enforce declared param types + return type on callable exit, or mark them advisory in docs
+- [x] If enforce: check in `CallUserCallable` binding + return path; ERR cases for violations
+- [x] Decide interaction with overloads (types already participate in scoring)
+Decision: ACCEPT — Option A (enforce). Owner: "if we want untyped variable it is
+available for user, but if defined the type should enforce and check it." Declared
+parameter types are coerced at argument binding and the declared return type is
+coerced on callable exit, both via the shared `CoerceValue` rules used for typed
+variables (GRAMMAR.md §3.1), so `n: integer` receiving `3.14` truncates to `3` and
+a non-convertible value raises a catchable `ESardError` (`Cannot convert <kind> to
+<type>` for params, `Return type mismatch: expected <type>, got <kind>` for
+returns). Composite types (array/object/dictionary) require a kind match (verified,
+not re-cloned — the binding already deep-copies mutables). Empty type = untyped =
+dynamic (unchanged). Overload dispatch is independent: it still *scores* candidates
+by type to pick one, then enforcement checks the chosen callable. Helper
+`SameKindAsType` skips coercion when the kind already matches. Documented in
+`GRAMMAR.md` §3 intro + §3.1 "Callable Objects" and `README.md` Callable Objects.
+Conformance: PASS51 (coercion + untyped + overload), ERR33 (param violation),
+ERR34 (return violation). Suite green 100/100; no regressions in PASS19 /
+test_typed_params (typed callables with compatible args).
 
 #### R-07 `[BUG]` `[DECIDE]` Custom operators: implement or de-document §9.9 — **DONE 2026-12-07 (Option B, docs-only)**
 Subtasks:
