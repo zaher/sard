@@ -290,9 +290,29 @@ Subtasks:
       "shallow copy" or that only `~~` runs `ctor`: `GRAMMAR.md §4.6`, the
       operator table, `§8.2`, and `README.md`. Added `PASS47` (+ `.expected`)
       pinning ctor-on-both + chain copy + no shared state.
-- [ ] Refresh `doc/interpreter-modules.md` size table
-- [ ] Grep audit: every doc claim about closures/operators/types checked against code
-Decision: ______ (first subtask done; rest pending)
+- [x] Refresh `doc/interpreter-modules.md` size table. Updated to current counts
+      (`SardBuiltins.pas` 1229, `SardCalls.pas` 752, `SardEval.pas` 709,
+      `SardLValues.pas` 536, `SardInterp.pas` 462, `SardOperators.pas` 425,
+      `SardRuntimeAPI.pas` 68) and listed the supporting units the table omitted.
+      Also corrected the Phase 6 note's stale "292-line" figure.
+- [x] Grep audit: every doc claim about closures/operators/types checked against code.
+      Results:
+      - **Closures**: `doc/global.md:136,184` and `GRAMMAR.md §7.4` now match the
+        code (R-01 made plain calls frame onto `Callable.Parent`, the defining
+        scope). The `SardBuiltins.pas:384-386` loop comment is accurate (records the
+        shared scope; true capture needs first-class blocks, R-15). No stale
+        capture claims remain.
+      - **Operators**: `GRAMMAR.md §9.9` items 3-4 (custom named operators,
+        overriding `mod/and/or/not`) are **not implemented** — confirmed empirically:
+        `mod`/`and`/`or`/`not` are hard-coded lexer keywords (`SardLexer.pas:619-622`)
+        and cannot be reassigned; `EvalBinary`/`EvalUnary`/`ApplyOperator`/`ApplyUnary`
+        are hard-coded string dispatch with no root-object lookup. This is R-07's
+        decision (implement vs de-document); recorded here, not changed.
+      - **Types**: `ParamTypes` is used only for overload-dispatch scoring
+        (`SardCalls.pas:185-186`); `ReturnType` is stored/copied but never checked at
+        call time (no reference in `SardCalls.pas`). Confirms §2.4 / R-06 (types are
+        advisory, not enforced). Recorded, not changed (R-06 decision pending).
+Decision: ______ (all three subtasks done; findings recorded. R-07/R-06 decisions still open)
 
 #### R-06 `[BUG]` Enforce (or stop advertising) param/return types
 Subtasks:

@@ -233,20 +233,28 @@ scope chains itself.
   regression tests green.
 - Phase 6 - complete: moved assignment evaluation to `SardLValues.pas`, removed
   the remaining temporary `TInterpreter` wrappers and its standalone
-  `IsImmutableKind` export, and rebuilt the graph. `SardInterp.pas` is now the
-  292-line composition root; FPC build and all regression tests green.
+  `IsImmutableKind` export, and rebuilt the graph. `SardInterp.pas` became the
+  composition root (now 462 lines as the interpreter grew; see "Current module
+  sizes"); FPC build and all regression tests green.
 
 ## Current module sizes
 
+Interpreter core units (as of the R-05 doc sweep, 2026-12-07):
+
 | Unit | Lines |
 |---|---:|
-| `SardInterp.pas` | 286 |
-| `SardRuntimeAPI.pas` | 56 |
-| `SardOperators.pas` | 373 |
-| `SardLValues.pas` | 466 |
-| `SardCalls.pas` | 466 |
-| `SardEval.pas` | 619 |
-| `SardBuiltins.pas` | 666 |
+| `SardBuiltins.pas` | 1229 |
+| `SardCalls.pas` | 752 |
+| `SardEval.pas` | 709 |
+| `SardLValues.pas` | 536 |
+| `SardInterp.pas` | 462 |
+| `SardOperators.pas` | 425 |
+| `SardRuntimeAPI.pas` | 68 |
+
+Supporting units (front end, host API, math, console) are not part of the
+split above: `SardParser.pas` 1460, `SardTypes.pas` 865, `SardLexer.pas` 577,
+`SardConsole.pas` 323, `SardMath.pas` 231, `SardLibrary.pas` 148,
+`SardSupport.pas` 87.
 
 ## Risks and guards
 
