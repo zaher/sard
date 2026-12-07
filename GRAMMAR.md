@@ -7,7 +7,7 @@
 
 ## 1. Introduction
 
-Sard is a prototype-based, expression-oriented scripting language where **everything is an object** — including variables, control structures, and even the language constructs themselves. **Symbol-based operators** (`+`, `-`, `*`, `/`, etc.) are syntactic primitives with fixed precedence, while **named operators** (`mod`, `and`, `or`, `not`) are implemented as extensible operator handler objects. Constructs like `if` resolve to built-in objects at runtime.
+Sard is a prototype-based, expression-oriented scripting language where **everything is an object** — including variables, control structures, and even the language constructs themselves. **Symbol-based operators** (`+`, `-`, `*`, `/`, etc.) are syntactic primitives with fixed precedence, while **named operators** (`mod`, `and`, `or`, `not`) are built-in words recognised by the lexer and implemented by the runtime. Constructs like `if` resolve to built-in objects at runtime.
 
 Key characteristics:
 - **Case-insensitive** identifiers
@@ -17,7 +17,7 @@ Key characteristics:
 - **Blocks are expressions** — every block evaluates to a value
 - **Assignment (`=`) is a statement-level construct**; in expression contexts, `=` is equality comparison
 - Reserved words are limited to `true`, `false`, `none`, and built-in type names (`integer`, `number`, `string`, `boolean`, `color`, `currency`, `date`, `array`, `object`). Built-in constructs (`if`, `while`, etc.) are ordinary objects in the root scope and can be overridden or extended via addons
-- **Extensible named operators** — `mod`, `and`, `or`, `not` are recognized as special tokens by the lexer, but their behavior is provided by operator handler objects that can be overridden or extended via addons. These can be shadowed by local declarations like any other identifier.
+- **Built-in named operators** — `mod`, `and`, `or`, `not` are recognized as special tokens by the lexer and implemented by the runtime. They are **not** extensible: they cannot be shadowed by local declarations, reassigned, or overridden (see §9.9).
 
 ### Implementation Notes
 
@@ -343,7 +343,7 @@ identifier-continue  := identifier-start | digit
 - Identifiers are case-insensitive internally (stored in lowercase; non-ASCII names use Unicode case folding)
 - Reserved words: `true`, `false`, `none`, and built-in type names (`integer`, `number`, `string`, `boolean`, `color`, `currency`, `date`, `array`, `object`)
 - Words like `if`, `while` are **built-in root-scope objects**, not keywords. They can be shadowed by local declarations or replaced via addons, though this is not recommended for readability.
-- Named operators (`mod`, `and`, `or`, `not`) are **operator handler objects** that can be defined, overridden, or extended via addons to provide custom behavior.
+- Named operators (`mod`, `and`, `or`, `not`) are **built-in keyword tokens** recognised by the lexer and implemented by the runtime. Unlike the built-in objects above, they are **not** shadowable, reassignable, or extensible (see §9.9).
 
 **Examples:**
 ```sard
@@ -422,7 +422,7 @@ my.object.deep.value
 | LBracket | `[` |
 | RBracket | `]` |
 
-> **Note:** Symbol-based operators (`+`, `-`, `*`, `/`, `%`, `&`, `|`, etc.) are syntactic primitives with fixed precedence tables and cannot be changed at runtime. Named operators (`and`, `or`, `not`) are parsed as special tokens and implemented via operator handler objects that can be defined, overridden, or extended via addons. The `mod` operator is lexically a named operator but has multiplicative precedence (same as `*` and `/`) for mathematical consistency. The lexer recognizes named operators, but their behavior is defined at the object level.
+> **Note:** Symbol-based operators (`+`, `-`, `*`, `/`, `%`, `&`, `|`, etc.) are syntactic primitives with fixed precedence tables and cannot be changed at runtime. Named operators (`mod`, `and`, `or`, `not`) are also parsed as fixed-precedence keyword tokens and implemented by the runtime; they cannot be redefined, overridden, or extended (see §9.9). The `mod` operator has multiplicative precedence (same as `*` and `/`) for mathematical consistency.
 
 ---
 
@@ -1922,10 +1922,10 @@ my_if (x > 0) { print("positive") } else { print("non-positive") };
 
 ### 9.2 Operators
 
-Sard has two categories of operators with different extensibility models:
+Sard has two categories of operators:
 
 1. **Symbol-based operators** (`+`, `-`, `*`, `/`, etc.) — syntactic primitives with fixed precedence and behavior
-2. **Named operators** (`mod`, `and`, `or`, `not`) — implemented as operator handler objects that can be defined, overridden, or extended via addons
+2. **Named operators** (`mod`, `and`, `or`, `not`) — built-in keyword tokens with fixed precedence, implemented by the runtime
 
 ---
 
@@ -1976,9 +1976,9 @@ These operators are built into the parser with fixed precedence tables. They can
 
 ---
 
-**Named Operators (extensible object handlers):**
+**Named Operators (built-in keyword tokens):**
 
-Named operators are parsed as operator tokens with fixed precedence, but their implementation is provided by operator handler objects in the runtime. These can be defined, overridden, or extended via addons.
+Named operators are parsed as keyword tokens with fixed precedence and implemented by the runtime. They are not object handlers and cannot be redefined or extended.
 
 | Operator | Type | Behavior | Symbol Equivalent |
 |----------|------|----------|-------------------|
@@ -1987,10 +1987,9 @@ Named operators are parsed as operator tokens with fixed precedence, but their i
 | `or` | Binary infix | Logical OR | `\|` |
 | `not` | Unary prefix | Logical NOT | `!` |
 
-**Extending Named Operators:**
-- Built-in named operators can be overridden by redefining their handler objects
-- New named operators can be added via addons (registered with the lexer and runtime)
-- Named operators integrate with the existing precedence system
+**Notes on extensibility:**
+- Built-in named operators **cannot** be overridden; redefining `mod`, `and`, `or`, or `not` in a scope is a parse error, not a shadow.
+- New named operators (such as `xor` or `shl`) **cannot** be added from script or addons; there is no operator-registration API. To get operator-like behaviour, define a callable and call it (for example `shl(a, n)`), or have the host register a builtin. See §9.9.
 
 ```sard
 sum = 10 + 20;
@@ -2005,7 +2004,7 @@ tax = price * 20%;
 
 // Using both symbol and named operators (equivalent)
 a_and_b = a & b;      // symbol-based
-also_a_and_b = a and b;  // named operator (object-based)
+also_a_and_b = a and b;  // named operator (same behaviour)
 ```
 
 ```sard
@@ -2526,8 +2525,9 @@ Sard supports extensibility through callable objects and addons:
 
 1. **Custom Callable Objects** — Define new functions/objects using the `: (params) { ... }` syntax
 2. **Prototype Extension** — Create new object types with `~` and `~~` construction
-3. **Custom Named Operators** — Define new named operators (e.g., `xor`, `shl`, `shr`) by creating operator handler objects. Named operators are registered with the lexer (for token recognition) and the runtime (for behavior implementation), and they integrate with the existing precedence system.
-4. **Override Built-in Named Operators** — Built-in named operators (`mod`, `and`, `or`, `not`) can be overridden by replacing their operator handler objects in the root scope.
+3. **Addons / Host Builtins** — A host can register new built-in callables (see `TSardLibrary` / `RegisterBuiltin`), which is how extra functions become available to scripts.
+
+**Named operators are built in, not extensible.** The named operators `mod`, `and`, `or`, and `not` are recognised by the lexer and implemented by the runtime; they are ordinary words in the grammar, and **replacing or redefining them in the root scope does not change how they parse or behave**. There is no registration API for adding new named operators (such as `xor` or `shl`) or for overriding the built-in ones. To get operator-like behaviour from script code, define a callable and call it (for example `shl(a, n)`), or have the host register a builtin.
 
 ```sard
 // Custom callable object
@@ -2948,11 +2948,11 @@ When the language changes: update `grammar.ebnf` and add a PASS/ERR conformance 
 | `<=` | Less or equal |
 | `>=` | Greater or equal |
 | `!` | Logical NOT (symbol operator) |
-| `not` | Logical NOT (extensible named operator) |
+| `not` | Logical NOT (built-in named operator) |
 | `&` | Logical AND (symbol operator) |
-| `and` | Logical AND (extensible named operator) |
+| `and` | Logical AND (built-in named operator) |
 | `|` | Logical OR (symbol operator) |
-| `or` | Logical OR (extensible named operator) |
+| `or` | Logical OR (built-in named operator) |
 | `~` | New object instance (prototype chain copied onto it) |
 | `~~` | New object instance (whole chain copied onto it) |
 | `@` | Reference (alias) to existing object |

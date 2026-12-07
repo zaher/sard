@@ -321,12 +321,24 @@ Subtasks:
 - [ ] Decide interaction with overloads (types already participate in scoring)
 Decision: ______
 
-#### R-07 `[BUG]` `[DECIDE]` Custom operators: implement or de-document §9.9
+#### R-07 `[BUG]` `[DECIDE]` Custom operators: implement or de-document §9.9 — **DONE 2026-12-07 (Option B, docs-only)**
 Subtasks:
 - [ ] Option A: operator registration API for hosts (`RegisterOperator(name, handler, precedence)`) + root-object override for `mod/and/or/not`
-- [ ] Option B: rewrite §9.9 to say operators are extensible-by-convention only (shadowing root members does NOT change parsing)
+- [x] Option B: de-document the unimplemented operator extensibility. Owner chose
+      docs-only ("if the fix bugs not change the design of language (just docs) yes
+      fix it"). Verified empirically: `mod/and/or/not` are hard-coded lexer keywords
+      (`SardLexer.pas:619-622`) — `and = x` / `mod = x` are **parse errors**, so they
+      cannot be shadowed, reassigned, or overridden; operator dispatch is hard-coded
+      (`EvalBinary`/`EvalUnary`/`ApplyOperator`/`ApplyUnary`) with no root-object
+      lookup; there is no operator-registration API. Rewrote every doc claim that
+      advertised "operator handler objects", "extensible named operators", or
+      "override/extend via addons" to state the truth: named operators are built-in
+      keyword tokens, not extensible; use a callable (e.g. `shl(a, n)`) or a host
+      builtin instead. Touched: `GRAMMAR.md` §1 (intro + key characteristics), §2.5
+      note, §9.2, §9.9, operator quick-reference table; `grammar.ebnf` header note.
 - [ ] If A: enables R-20 (bitwise named ops)
-Decision: ______
+Decision: ACCEPT — Option B (docs-only). Option A (build the API) deferred; revisit if
+a real need for script-level custom operators arises (would then also unblock R-19/R-20).
 
 #### R-08 `[BUG]` `run` cycle guard — **DONE 2026-12-07**
 `run` re-entered a file already on the call chain and overflowed the native

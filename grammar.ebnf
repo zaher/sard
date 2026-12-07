@@ -38,8 +38,9 @@
   if / else / while / loop / for / break / continue / exit are NOT
   reserved words — they are ordinary built-in objects in the root
   scope (GRAMMAR.md §9). The named operators mod, and, or, not are
-  recognized as special tokens by the lexer but behave as extensible
-  operator-handler objects (GRAMMAR.md §2.5, §9.2).
+  recognized as special keyword tokens by the lexer and implemented by
+  the runtime; they are NOT extensible and cannot be shadowed,
+  reassigned, or overridden (GRAMMAR.md §2.5, §9.2, §9.9).
 ===================================================================== *)
 
 (* ======================== Lexical structure ========================= *)
