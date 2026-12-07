@@ -467,20 +467,32 @@ var
 
 begin
   Result := nil;
-  { A single scope holds both parameters and body locals (one allocation per
-    call instead of two). Params and locals share a frame, as in CPython.
-    Lexical scoping: a plain call frames onto the callable's defining scope;
-    a method call frames onto the receiver so `this` and member access work. }
-  if CallBase <> nil then
-    CallScope := Runtime.NewScope(CallBase)
-  else if Callable.Parent <> nil then
-    CallScope := Runtime.NewScope(Callable.Parent)
-  else
-    CallScope := Runtime.NewScope(Scope);
-  { Inside a method / ctor / dtor the receiver is also available by name. }
-  if CallBase <> nil then
-    CallScope.SetMember('this', CallBase);
+  { Recursion guard: bound nested user-callable depth so deep recursion
+    raises a friendly catchable error instead of overflowing the native
+    stack. A non-positive limit disables the guard. The depth is restored
+    in the finally so an error (or a caught exception) leaves it balanced. }
+  if Runtime.RecursionLimit > 0 then
+  begin
+    if Runtime.RecursionDepth >= Runtime.RecursionLimit then
+      raise ESardError.CreateFmt('Recursion limit exceeded (depth %d)',
+        [Runtime.RecursionLimit]);
+    Runtime.RecursionDepth := Runtime.RecursionDepth + 1;
+  end;
   try
+    { A single scope holds both parameters and body locals (one allocation per
+      call instead of two). Params and locals share a frame, as in CPython.
+      Lexical scoping: a plain call frames onto the callable's defining scope;
+      a method call frames onto the receiver so `this` and member access work. }
+    if CallBase <> nil then
+      CallScope := Runtime.NewScope(CallBase)
+    else if Callable.Parent <> nil then
+      CallScope := Runtime.NewScope(Callable.Parent)
+    else
+      CallScope := Runtime.NewScope(Scope);
+    { Inside a method / ctor / dtor the receiver is also available by name. }
+    if CallBase <> nil then
+      CallScope.SetMember('this', CallBase);
+    try
     { Bind arguments; omitted arguments use the declared default or null }
     OpenIdx := Callable.OpenParamIndex;
     for I := 0 to Callable.Params.Count - 1 do
@@ -590,6 +602,10 @@ begin
     if Result = nil then Result := Runtime.NewValue;
   finally
     CallScope.Release;
+  end;
+  finally
+    if Runtime.RecursionLimit > 0 then
+      Runtime.RecursionDepth := Runtime.RecursionDepth - 1;
   end;
 end;
 

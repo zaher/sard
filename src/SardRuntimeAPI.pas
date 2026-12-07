@@ -38,6 +38,16 @@ type
     procedure SetSafeMode(Value: Boolean); virtual; abstract;
     function GetScriptDir: string; virtual; abstract;
     procedure SetScriptDir(const Value: string); virtual; abstract;
+    { Recursion guard: depth of nested user-callable invocations and the
+      maximum allowed. CallUserCallable increments the depth on entry and
+      raises a catchable error when it exceeds the limit, so deep recursion
+      surfaces a friendly message instead of a native stack overflow. The
+      limit is host-configurable; a non-positive value means "no limit"
+      (guard disabled). }
+    function GetRecursionDepth: Integer; virtual; abstract;
+    procedure SetRecursionDepth(Value: Integer); virtual; abstract;
+    function GetRecursionLimit: Integer; virtual; abstract;
+    procedure SetRecursionLimit(Value: Integer); virtual; abstract;
   public
     function NewValue: TSardValue; virtual; abstract;
     function NewScope(Parent: TSardValue): TSardValue; virtual; abstract;
@@ -66,6 +76,8 @@ type
     property SafeMode: Boolean read GetSafeMode write SetSafeMode;
     property BreakDepth: Integer read GetBreakDepth write SetBreakDepth;
     property ContinueDepth: Integer read GetContinueDepth write SetContinueDepth;
+    property RecursionDepth: Integer read GetRecursionDepth write SetRecursionDepth;
+    property RecursionLimit: Integer read GetRecursionLimit write SetRecursionLimit;
     property ReturnValue: TSardValue read GetReturnValue write SetReturnValue;
     property HasReturn: Boolean read GetHasReturn write SetHasReturn;
     property ExitValue: TSardValue read GetExitValue write SetExitValue;

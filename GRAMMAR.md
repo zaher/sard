@@ -2917,6 +2917,18 @@ All errors are reported through the single exception class `ESardError` (`src/Sa
 - Division by zero
 - Invalid array index
 - Type mismatch in operations
+- Recursion limit exceeded (see below)
+
+**Recursion depth guard.** User-defined callables are tracked by a nesting-depth
+counter. When the depth exceeds the configured `RecursionLimit` (default **5000**,
+host-configurable via `TInterpreter.RecursionLimit`; a non-positive value disables
+the guard), the runtime raises the catchable error `Recursion limit exceeded (depth N)`
+instead of letting the native stack overflow. The error is an ordinary `ESardError`, so
+a `try`/`catch` around the recursive call intercepts it and the program continues.
+The limit is set low enough that the guard fires before the native stack gives out on
+a default Windows stack; hosts that embed the interpreter and run on a larger stack may
+raise it. See `tests/demos/pass/PASS49.sard` (legitimate recursion), `PASS50.sard`
+(catchable), and `tests/demos/err/ERR32.sard` (uncaught).
 
 ---
 

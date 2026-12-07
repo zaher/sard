@@ -1,0 +1,22 @@
+// PASS50: the recursion depth guard error is catchable (R-10). A try/catch
+// around an unbounded recursive call intercepts the friendly error and the
+// program continues, instead of crashing with a native stack overflow.
+
+count : (n) {
+    = if (n <= 0) {
+        0
+    } else {
+        1 + count(n - 1)
+    }
+}
+
+caught = ""
+try {
+    r = count(100000000)
+    caught = "not-caught"
+} catch(e) {
+    caught = "caught"
+}
+
+print("result", caught)
+print("done")

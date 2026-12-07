@@ -1,0 +1,15 @@
+// PASS49: recursion depth guard (R-10). Legitimate recursion well under the
+// default limit (5000) runs to completion. The guard only fires when the
+// depth exceeds the limit, so normal recursive algorithms are unaffected.
+
+sum : (n) {
+    = if (n <= 0) {
+        0
+    } else {
+        n + sum(n - 1)
+    }
+}
+
+print("sum(100)", sum(100))       // 5050
+print("sum(1000)", sum(1000))     // 500500
+print("done")

@@ -17,6 +17,10 @@ type
     FRoot: TSardValue;
     FBreakDepth: Integer;
     FContinueDepth: Integer;
+    { Recursion guard state. FRecursionDepth counts nested user-callable
+      invocations; FRecursionLimit is the maximum allowed (0 = disabled). }
+    FRecursionDepth: Integer;
+    FRecursionLimit: Integer;
     FReturnValue: TSardValue;
     FHasReturn: Boolean;
     FExitValue: TSardValue;
@@ -87,6 +91,10 @@ type
     procedure SetBreakDepth(Value: Integer); override;
     function GetContinueDepth: Integer; override;
     procedure SetContinueDepth(Value: Integer); override;
+    function GetRecursionDepth: Integer; override;
+    procedure SetRecursionDepth(Value: Integer); override;
+    function GetRecursionLimit: Integer; override;
+    procedure SetRecursionLimit(Value: Integer); override;
     function GetReturnValue: TSardValue; override;
     procedure SetReturnValue(Value: TSardValue); override;
     function GetHasReturn: Boolean; override;
@@ -108,6 +116,13 @@ begin
   FRoot.Kind := vkObject;
   FBreakDepth := 0;
   FContinueDepth := 0;
+  FRecursionDepth := 0;
+  { Sensible default: deep enough for legitimate recursion, low enough to
+    surface a friendly error before the native stack gives out. The native
+    stack overflows around 7000-8000 CallUserCallable frames on a default
+    Windows stack, so 5000 leaves headroom. Hosts may override via
+    RecursionLimit; 0 disables the guard. }
+  FRecursionLimit := 5000;
   FReturnValue := nil;
   FHasReturn := False;
   FExitValue := nil;
@@ -208,6 +223,26 @@ end;
 procedure TInterpreter.SetContinueDepth(Value: Integer);
 begin
   FContinueDepth := Value;
+end;
+
+function TInterpreter.GetRecursionDepth: Integer;
+begin
+  Result := FRecursionDepth;
+end;
+
+procedure TInterpreter.SetRecursionDepth(Value: Integer);
+begin
+  FRecursionDepth := Value;
+end;
+
+function TInterpreter.GetRecursionLimit: Integer;
+begin
+  Result := FRecursionLimit;
+end;
+
+procedure TInterpreter.SetRecursionLimit(Value: Integer);
+begin
+  FRecursionLimit := Value;
 end;
 
 function TInterpreter.GetReturnValue: TSardValue;

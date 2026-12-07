@@ -1,0 +1,13 @@
+// ERR32: unbounded recursion trips the depth guard (R-10) with a friendly
+// catchable error instead of a native stack overflow. The depth number in
+// the message is the configured RecursionLimit (default 5000); a host that
+// changes the limit changes this number.
+f : (n) {
+    = if (n <= 0) {
+        0
+    } else {
+        1 + f(n - 1)
+    }
+}
+r = f(100000000)
+print("should not reach", r)

@@ -374,11 +374,20 @@ Subtasks:
 Decision: PARTIAL — `@` leak fixed (simple bug fix, no design change); cycle
 collector decision deferred to a future session (needs owner input on approach).
 
-#### R-10 `[ROBUST]` Recursion depth guard
+#### R-10 `[ROBUST]` Recursion depth guard — **DONE 2026-12-07**
 Subtasks:
-- [ ] Depth counter in `CallUserCallable`; configurable limit (host property, sensible default)
-- [ ] Friendly catchable error: "Recursion limit exceeded (depth N)" instead of native stack-check text
-Decision: ______
+- [x] Depth counter in `CallUserCallable`; configurable limit (host property, sensible default)
+- [x] Friendly catchable error: "Recursion limit exceeded (depth N)" instead of native stack-check text
+Decision: ACCEPT — implemented as a robustness fix (no language design change).
+Added `RecursionDepth`/`RecursionLimit` to `TSardRuntime` (abstract API) and
+`TInterpreter` (default limit 5000; non-positive disables). `CallUserCallable`
+increments the depth on entry and raises `ESardError`
+`Recursion limit exceeded (depth N)` when it exceeds the limit, decrementing
+in a `finally` so the counter stays balanced across errors and caught
+exceptions. The default 5000 fires before the native stack overflows (~7000-8000
+frames on a default Windows stack). The error is catchable by `try`/`catch`.
+Documented in `GRAMMAR.md` §12.3. Conformance: PASS49 (legitimate recursion),
+PASS50 (catchable), ERR32 (uncaught friendly error). Suite green 97/97.
 
 #### R-11 `[ROBUST]` Integer overflow policy
 Subtasks:
