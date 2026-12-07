@@ -389,12 +389,34 @@ frames on a default Windows stack). The error is catchable by `try`/`catch`.
 Documented in `GRAMMAR.md` §12.3. Conformance: PASS49 (legitimate recursion),
 PASS50 (catchable), ERR32 (uncaught friendly error). Suite green 97/97.
 
-#### R-11 `[ROBUST]` Integer overflow policy
+#### R-11 `[ROBUST]` Integer overflow policy — **INVESTIGATED, awaiting owner decision**
 Subtasks:
 - [ ] Decide: catchable error vs promote to `number` vs wrap (document whichever)
 - [ ] Implement in `ApplyOperator` (`SardOperators.pas:160-183`)
 - [ ] PASS/ERR cases; document in `GRAMMAR.md`
-Decision: ______
+
+**Current behavior (verified 2026-12-07):** integer arithmetic silently wraps
+around at Int64 boundaries — no check, no promotion, no error:
+- `9223372036854775807 + 1` → `-9223372036854775808`
+- `(0 - 9223372036854775807) - 1` → `-9223372036854775808`
+- `9223372036854775807 * 2` → `-2`
+- `4611686018427387904 * 2` → `-9223372036854775808`
+- Wrapped values remain usable in comparisons (`(maxi+1) < maxi` → `true`).
+- Mixing with a `number` (float) promotes to float: `maxi + 0.5` → `9.22337203685478E18`.
+
+**Why this needs a decision, not a unilateral fix:** the three candidate policies
+produce *different language semantics*:
+1. **Catchable error** — safest for the accountant audience (REVIEW01 §2.9), but
+   changes `maxi + 1` from a silent value to a raised error; existing code that
+   relies on wraparound would break.
+2. **Promote to `number`** — overflow silently becomes a float (loses exactness
+   past 2^53); keeps code running but changes the result *type*.
+3. **Keep wrap (document it)** — no behavior change, just document the current
+   Int64 wraparound as intended. Zero risk, but leaves the "dangerous for the
+   accountant audience" concern (REVIEW01 §2.9) unaddressed.
+
+Decision: ______ (owner to pick a policy; then implement in `ApplyOperator` +
+PASS/ERR cases + `GRAMMAR.md` documentation.)
 
 #### R-12 `[ROBUST]` Accountant-mode safety nets (design preserved — see D-03)
 Subtasks (only if ACCEPT; design itself is untouched):
