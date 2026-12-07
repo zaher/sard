@@ -1,0 +1,32 @@
+// PASS47: `~` and `~~` both copy the whole prototype chain onto the new
+// instance and both run `ctor` on it. The instance does not share state with
+// the prototype, and inherited data members become the instance's own.
+
+base : {
+    n : integer = 0
+    ctor : () {
+        n = 100
+    }
+    get : () {
+        = n
+    }
+}
+
+derived : base {
+    tag = "D"
+}
+
+// `~` runs ctor and copies the chain (base.n -> instance).
+a = ~derived
+print("a.n", a.get())        // 100 (ctor ran, not the prototype's 0)
+a.n = 7
+print("a.n-after", a.n)      // 7 (instance owns its own n)
+print("base.n", base.n)      // 0 (prototype unchanged)
+
+// `~~` behaves the same: ctor runs, chain copied, no shared state.
+b = ~~derived
+print("b.n", b.get())        // 100
+b.n = 9
+print("b.n-after", b.n)      // 9
+print("base.n-2", base.n)    // 0
+print("a.n-2", a.n)          // 7 (independent of b)

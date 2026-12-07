@@ -323,8 +323,8 @@ grey = #abc;           // #aabbcc
 
 ### Object Construction
 ```sard
-p1 = ~point;       // New instance with prototype
-p2 = ~~point;      // New instance with shallow copy
+p1 = ~point;       // New instance, prototype chain copied onto it
+p2 = ~~point;      // New instance, whole chain copied onto it
 p3 = @p1;          // Reference to same object
 ```
 

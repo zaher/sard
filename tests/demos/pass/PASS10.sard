@@ -15,7 +15,7 @@ p2 = ~point
 p2.x = 50
 p2.y = 75
 
-// Shallow copy (copies all members, no prototype chain)
+// Whole-chain copy (no shared state with the prototype)
 p3 = ~~point
 p3.x = 999  // Doesn't affect point prototype
 

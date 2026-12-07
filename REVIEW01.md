@@ -283,10 +283,16 @@ Decision: ______
 
 #### R-05 `[BUG]` Doc consistency sweep
 Subtasks:
-- [ ] Pin down `~` vs `~~` semantics (ctor behavior) in README + GRAMMAR §8.2; add conformance case
+- [x] Pin down `~` vs `~~` semantics (ctor behavior) in README + GRAMMAR §8.2; add conformance case.
+      Verified against code: **both `~` and `~~` copy the whole prototype chain
+      onto the instance and both run `ctor`** (`EvalObjectNew`/`EvalObjectCopy`
+      in `SardCalls.pas` are identical). Fixed the docs that implied `~~` is a
+      "shallow copy" or that only `~~` runs `ctor`: `GRAMMAR.md §4.6`, the
+      operator table, `§8.2`, and `README.md`. Added `PASS47` (+ `.expected`)
+      pinning ctor-on-both + chain copy + no shared state.
 - [ ] Refresh `doc/interpreter-modules.md` size table
 - [ ] Grep audit: every doc claim about closures/operators/types checked against code
-Decision: ______
+Decision: ______ (first subtask done; rest pending)
 
 #### R-06 `[BUG]` Enforce (or stop advertising) param/return types
 Subtasks:

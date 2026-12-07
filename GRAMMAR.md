@@ -695,8 +695,8 @@ object-construction := "~" identifier
                       | "@" expression
 ```
 
-- `~Proto` — creates a new instance with `Proto` as its prototype; members are looked up in the prototype chain.
-- `~~Proto` — creates a new instance with a **shallow copy** of all members from `Proto`.
+- `~Proto` — creates a new instance with `Proto` as its prototype; every member of the whole prototype chain is copied onto the instance (nearest definition wins), and `ctor` (8.6) runs. Members are looked up in the prototype chain.
+- `~~Proto` — creates a new instance the same way: the whole chain's members are copied onto it (it does not share state with `Proto`), and `ctor` runs.
 - `@expr` — creates a **reference** to an existing object or variable (both point to the same value/object).
 
 ```sard
@@ -706,7 +706,7 @@ point : {
 }
 
 p1 = ~point;       // new instance, prototype = point
-p2 = ~~point;      // new instance, shallow copy of members
+p2 = ~~point;      // new instance, whole chain copied onto it
 p3 = @p1;          // reference - p3 and p1 are the same object
 
 // Reading from p1 - inherits from prototype
@@ -1694,9 +1694,9 @@ All values in Sard are `SardObject`s with:
 
 ### 8.2 Prototype Chain
 
-When constructing with `~Proto`, the new instance's `parent` is set to `Proto`, and every member of `Proto` (and of its own prototypes, see 8.8) is copied onto the instance. Member lookup falls through the parent chain; since the copy already gives the instance its own data members, writes land on the instance and leave the prototype unchanged.
+When constructing with `~Proto`, the new instance's `parent` is set to `Proto`, and every member of `Proto` (and of its own prototypes, see 8.8) is copied onto the instance. The `ctor` (8.6) runs on the new instance. Member lookup falls through the parent chain; since the copy already gives the instance its own data members, writes land on the instance and leave the prototype unchanged.
 
-When constructing with `~~Proto`, the same chain copy is made and the `ctor` (8.6) runs as well; the new instance does **not** share state with the prototype.
+When constructing with `~~Proto`, the same chain copy is made and the `ctor` (8.6) runs too; the new instance does **not** share state with the prototype.
 
 ### 8.3 Reference Operator
 
@@ -2953,8 +2953,8 @@ When the language changes: update `grammar.ebnf` and add a PASS/ERR conformance 
 | `and` | Logical AND (extensible named operator) |
 | `|` | Logical OR (symbol operator) |
 | `or` | Logical OR (extensible named operator) |
-| `~` | New object instance (prototype) |
-| `~~` | New object instance with shallow copy |
+| `~` | New object instance (prototype chain copied onto it) |
+| `~~` | New object instance (whole chain copied onto it) |
 | `@` | Reference (alias) to existing object |
 | `++` | Increment (prefix or postfix) |
 | `--` | Decrement (prefix or postfix) |
