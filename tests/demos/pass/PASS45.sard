@@ -1,0 +1,18 @@
+// PASS45: the "?" safe-read / safe-call operator.
+//  - reading an undefined name with "?" yields none instead of raising
+//  - calling a none / undefined callee with "?" yields none without calling
+//  - a defined name (even one whose value is none) reads fine with or without "?"
+//  - a real value passes through unchanged
+
+already_none = none
+real = 42
+none_fn = none
+real_fn : () { = 7 }
+
+print("undef-safe", ?no_such_name)
+print("defined-none", ?already_none)
+print("real-value", ?real)
+print("safe-call-undef", ?missing_fn())
+print("safe-call-none", ?none_fn())
+print("safe-call-real", ?real_fn())
+print("plain-defined-none", already_none)

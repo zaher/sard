@@ -249,12 +249,21 @@ Subtasks:
 - [x] Fixed stale comments: `SardBuiltins.pas:384-385`, `doc/global.md:128`
 Decision: ACCEPT (implemented)
 
-#### R-02 `[BUG]` Undefined identifier behavior
+#### R-02 `[BUG]` Undefined identifier behavior — **DONE 2026-12-07**
+Decided: **strict** — reading an undefined identifier raises a catchable
+`Unknown identifier: <name>`; undefined names are never auto-created (no more
+root pollution). Added a prefix `?` **safe operator**: `?x` yields `none` for an
+undefined name, and `?f()` yields `none` (without calling) when the callee is
+`none`/non-callable; a real value passes through and a callable body runs with
+safety off, so `?` guards only the read/call site.
 Subtasks:
-- [ ] Decide: raise error (per §7.2) vs keep `none` + stop auto-creating root globals
-- [ ] Implement chosen behavior in `SardEval.pas:195-202`
-- [ ] PASS/ERR case; update `GRAMMAR.md §7.2`
-Decision: ______
+- [x] Decision recorded: strict reads + `?` safe operator (owner chose this over forgiving-none)
+- [x] Implemented in `SardEval.pas` (`EvalIdentifier` raises / safe-none; `EvalUnary` handles `?`), `SardCalls.pas` (safe-call + body runs with SafeMode off), `SardInterp.pas`/`SardRuntimeAPI.pas` (`SafeMode` runtime state), `SardLexer.pas`/`SardTypes.pas`/`SardParser.pas` (`?` token)
+- [x] Auto-create-in-root removed (Q3)
+- [x] Conformance cases: `PASS45` (safe read/call), `ERR30` (undefined read raises), `ERR31` (calling none raises); `GRAMMAR.md §7.2` + `doc/global.md` updated
+- [x] Migrated scripts that relied on auto-none: `PASS13` (defined its demo vars), `PASS16` (rewritten to explicit/`this` calls + `.expected`), `PASS34_lib` / `test_import_lib` / `test_import_cyc` / `test_import` (top-level `x = ?x` init idiom)
+- [x] Full suite green (91/91); manual `test_import.sard` passes
+Decision: ACCEPT (implemented)
 
 #### R-03 `[BUG]` Runtime error diagnostics
 Subtasks:
@@ -469,6 +478,27 @@ Decision: ______
 #### R-33 Static checks/linter (shadowed builtins, suspicious `=` in boolean contexts, unused vars)
 #### R-34 FFI formalization (document `RegisterBuiltin` as the FFI path; or DLL-binding addon)
 #### R-35 Copy-on-write for assignment (roadmap Phase 8 — measure first)
+
+#### R-36 `[BUG]` Object methods: bare-name sibling calls & by-value object args — **found 2026-12-07 (exposed by R-02)**
+Two pre-existing object-model issues that R-02's strict reads surfaced (they were
+previously masked by auto-`none`):
+- **Bare-name sibling method calls don't see the receiver's members.** Inside a
+  method, calling a sibling by bare name (`withdraw(amount)` instead of
+  `this.withdraw(amount)`) frames the call onto the method's *defining* scope
+  (a temporary `ExecScope` from object construction — the latent dangling-`Parent`
+  issue noted under R-01), not the instance. The sibling then can't resolve the
+  instance's members. `this.method()` works because it frames onto the receiver.
+- **Object arguments are deep-copied (passed by value).** `other.deposit(amount)`
+  inside a method updates a *copy* of `other`, not the real object, so a
+  cross-object `transfer_to` never mutates the target. References (`@obj`) exist
+  but the value-pass default surprises.
+Subtasks:
+- [ ] Decide: make bare-name method calls frame onto `this` (and fix the dangling
+      method `Parent` by re-parenting member callables to the object/instance),
+      vs. require explicit `this.method()` and document it
+- [ ] Decide: object argument passing by value vs reference (or add a by-ref marker)
+- [ ] Regression test for sibling calls + cross-object mutation
+Decision: ______
 
 ---
 

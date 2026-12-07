@@ -17,7 +17,7 @@ print("cyc_calls:", cyc_calls)       // 1
 r1 = run("test_import_run.sard")
 r2 = run("test_import_run.sard")
 print("run ret:", r1, r2)            // 99 99
-print("run_seen:", run_seen)         // none - not in root
+print("run_seen:", ?run_seen)        // none - not in root (safe read)
 
 // import a missing file raises, catchable by try/catch.
 try {

@@ -31,7 +31,7 @@ type
     tkLessGreater, tkBangEqual, tkLess, tkGreater, tkLessEqual, tkGreaterEqual,
     tkPlus, tkMinus, tkStar, tkSlash, tkCaret, tkPercent,
     tkMod, tkAmp, tkBar, tkAnd, tkOr, tkNot,
-    tkBang, tkTilde, tkTildeTilde, tkAt,
+    tkBang, tkTilde, tkTildeTilde, tkAt, tkQuestion,
     tkIncrement, tkDecrement, tkPlusEqual, tkMinusEqual, tkEllipsis,
     tkLParen, tkRParen, tkLBrace, tkRBrace, tkLBracket, tkRBracket,
     tkNewLine

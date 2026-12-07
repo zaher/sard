@@ -1,0 +1,5 @@
+// ERR31: calling a value that is not callable raises. A name defined as none
+// cannot be called; use "?f()" to call it safely instead.
+// ERROR: Object is not callable
+f = none
+f()

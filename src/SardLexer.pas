@@ -553,6 +553,7 @@ begin
     '!': begin Advance; FTokenText := '!'; Result := tkBang; Exit; end;
     '~': begin Advance; FTokenText := '~'; Result := tkTilde; Exit; end;
     '@': begin Advance; FTokenText := '@'; Result := tkAt; Exit; end;
+    '?': begin Advance; FTokenText := '?'; Result := tkQuestion; Exit; end;
     '(': begin Advance; FTokenText := '('; Result := tkLParen; Exit; end;
     ')': begin Advance; FTokenText := ')'; Result := tkRParen; Exit; end;
     '{': begin Advance; FTokenText := '{'; Result := tkLBrace; Exit; end;

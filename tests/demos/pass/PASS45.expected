@@ -1,0 +1,7 @@
+undef-safe none
+defined-none none
+real-value 42
+safe-call-undef none
+safe-call-none none
+safe-call-real 7
+plain-defined-none none

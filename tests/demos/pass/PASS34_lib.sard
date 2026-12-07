@@ -1,4 +1,7 @@
 // Shared library for PASS34.
+// `?loaded` reads safely (none when not yet defined); the top-level write
+// lands in the root scope, so the later block write updates that same binding.
+loaded = ?loaded
 if (loaded = none) { loaded = 0 }
 loaded = loaded + 1
 

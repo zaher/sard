@@ -243,8 +243,20 @@ power               := unary ("^" power)?
                        (* right-associative: a ^ b ^ c = a ^ (b ^ c) *)
 
 unary               := ("-" | "+" | "!" | "not") unary
+                       | "?" safe-operand
                        | prefix-inc-dec
                        | postfix
+
+safe-operand        := unary
+                       (* "?" is the safe-read / safe-call operator: it
+                          evaluates its operand with the runtime SafeMode
+                          flag set. In SafeMode an undefined-identifier
+                          read yields none instead of raising, and calling
+                          a none/non-callable yields none instead of
+                          raising. A callable body itself runs with SafeMode
+                          cleared, so ? guards only the read/call site.
+                          Without "?", reading an undefined identifier is
+                          an error (GRAMMAR.md §7.2). *)
 
 prefix-inc-dec      := ("++" | "--") lvalue
 

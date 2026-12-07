@@ -1081,6 +1081,18 @@ begin
     Node.Left := Self.ParseUnary();
     Result := Node;
   end
+  else if FCurrent.Kind = tkQuestion then
+  begin
+    { "?" safe-read / safe-call operator: wraps its operand in an nkUnary
+      node with Op "?". EvalUnary evaluates the operand with the runtime
+      SafeMode flag set, so an undefined read or a none/non-callable call
+      yields none instead of raising. }
+    Advance;
+    Node := NewNode(nkUnary);
+    Node.Op := '?';
+    Node.Left := Self.ParseUnary();
+    Result := Node;
+  end
   else if (FCurrent.Kind = tkIncrement) or (FCurrent.Kind = tkDecrement) then
     Result := ParsePrefixIncDec()
   else

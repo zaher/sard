@@ -193,13 +193,18 @@ begin
       Obj := RootMem;
   end;
   if Obj = nil then
+  { Reading an undefined identifier is an error (GRAMMAR.md §7.2) - no
+    auto-none, no root pollution. The "?" safe operator sets SafeMode, which
+    downgrades this to a none read instead of raising. }
+  if Runtime.SafeMode then
   begin
-    { Auto-create undefined identifiers as null (matches demo expectations) }
-    Obj := Runtime.NewValue;
-    Obj.Kind := vkNull;
-    Runtime.Root.SetMember(Node.Name, Obj);
-    Obj.Release;
-  end;
+    Result := Runtime.NewValue;
+    Result.Kind := vkNull;   { none }
+    Exit;
+  end
+  else
+    raise ESardError.CreateFmt('Unknown identifier: %s', [Node.Name]);
+
   Obj.AddRef;
   Result := Obj;
 
@@ -283,7 +288,23 @@ function EvalUnary(Runtime: TSardRuntime; Node: TASTNode;
   Scope: TSardValue): TSardValue;
 var
   Operand: TSardValue;
+  SavedSafe: Boolean;
 begin
+  if Node.Op = '?' then
+  { "?" safe-read / safe-call: evaluate the operand with SafeMode set, so an
+    undefined read or a none / non-callable call yields none instead of
+    raising. SafeMode is restored afterwards, and a callable body clears it
+    (see CallUserCallable), so the guard covers only this read/call site. }
+  begin
+    SavedSafe := Runtime.SafeMode;
+    Runtime.SafeMode := True;
+    try
+      Result := Runtime.EvalExpression(Node.Left, Scope);
+    finally
+      Runtime.SafeMode := SavedSafe;
+    end;
+    Exit;
+  end;
   Operand := Runtime.EvalExpression(Node.Left, Scope);
   try
     Result := SardOperators.ApplyUnary(Node.Op, Operand);

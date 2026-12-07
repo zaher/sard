@@ -192,9 +192,12 @@ begin
         Runtime.NoAutoCall := False;
       end;
       try
-        if not Callee.Callable then
+        if Callee.Callable then
+          Result := InvokeImplicitCall(Runtime, Callee, Scope, CallBase)
+        else if Runtime.SafeMode then
+          Result := Runtime.NewValue   { "?" safe-call: none, do not call }
+        else
           raise ESardError.Create('Object is not callable');
-        Result := InvokeImplicitCall(Runtime, Callee, Scope, CallBase);
       finally
         Callee.Release;
       end;
@@ -256,12 +259,11 @@ begin
       Runtime.NoAutoCall := False;
     end;
     try
-      if not Callee.Callable then
-        raise ESardError.Create('Object is not callable');
-
-      try
-        { Build argument values; raw argument positions are passed as vkRawArg AST wrappers }
-        ArgNodes := ArgNodeArr;
+      if Callee.Callable then
+      begin
+        try
+          { Build argument values; raw argument positions are passed as vkRawArg AST wrappers }
+          ArgNodes := ArgNodeArr;
 
         Args := nil;
         SetLength(Args, Length(ArgNodes));
@@ -381,10 +383,15 @@ begin
           Result := Target.BuiltinHandler(Runtime, Scope, Args, Blocks)
         else
           Result := CallUserCallable(Runtime, Target, Scope, CallBase, Args, Blocks);
-      finally
-        if CallBase <> nil then
-          CallBase.Release;
-      end;
+        finally
+          if CallBase <> nil then
+            CallBase.Release;
+        end;
+      end
+      else if Runtime.SafeMode then
+        Result := Runtime.NewValue   { "?" safe-call: none, do not call }
+      else
+        raise ESardError.Create('Object is not callable');
     finally
       Callee.Release;
       for I := 0 to High(Args) do
@@ -430,6 +437,7 @@ var
   SavedHasReturn: Boolean;
   SavedExitValue: TSardValue;
   SavedHasExit: Boolean;
+  SavedSafe: Boolean;
 
 begin
   Result := nil;
@@ -522,15 +530,19 @@ begin
       BlocksArray.Release;
     end;
 
-    { Execute body in the same scope }
+    { Execute body in the same scope. The callable body runs with SafeMode
+      cleared, so a "?" at the call site guards only the read/call, not the
+      function's own internals. }
     SavedReturn := Runtime.ReturnValue;
     SavedHasReturn := Runtime.HasReturn;
     SavedExitValue := Runtime.ExitValue;
     SavedHasExit := Runtime.HasExit;
+    SavedSafe := Runtime.SafeMode;
     Runtime.ReturnValue := nil;
     Runtime.HasReturn := False;
     Runtime.ExitValue := nil;
     Runtime.HasExit := False;
+    Runtime.SafeMode := False;
     try
       Result := Runtime.EvalStatements(Callable.Body, CallScope);
       if Runtime.HasExit then
@@ -547,6 +559,7 @@ begin
       if Runtime.ExitValue <> nil then Runtime.ExitValue.Release;
       Runtime.ExitValue := SavedExitValue;
       Runtime.HasExit := SavedHasExit;
+      Runtime.SafeMode := SavedSafe;
     end;
     if Result = nil then Result := Runtime.NewValue;
   finally

@@ -22,6 +22,9 @@ type
     FExitValue: TSardValue;
     FHasExit: Boolean;
     FNoAutoCall: Boolean;
+    { Set by the "?" safe operator while evaluating its operand; see
+      TSardRuntime.SafeMode. }
+    FSafeMode: Boolean;
     FScriptDir: string;
     { Already-imported script paths (lowercased absolute names). A hash set
       keeps the once-per-file import guard O(1) instead of scanning a list. }
@@ -78,6 +81,8 @@ type
     function GetRoot: TSardValue; override;
     function GetNoAutoCall: Boolean; override;
     procedure SetNoAutoCall(Value: Boolean); override;
+    function GetSafeMode: Boolean; override;
+    procedure SetSafeMode(Value: Boolean); override;
     function GetBreakDepth: Integer; override;
     procedure SetBreakDepth(Value: Integer); override;
     function GetContinueDepth: Integer; override;
@@ -108,6 +113,7 @@ begin
   FExitValue := nil;
   FHasExit := False;
   FNoAutoCall := False;
+  FSafeMode := False;
   FScriptDir := '';
   FImports := TDictionary<string, Boolean>.Create;
   FActiveFiles := TStringList.Create;
@@ -257,6 +263,16 @@ end;
 procedure TInterpreter.SetNoAutoCall(Value: Boolean);
 begin
   FNoAutoCall := Value;
+end;
+
+function TInterpreter.GetSafeMode: Boolean;
+begin
+  Result := FSafeMode;
+end;
+
+procedure TInterpreter.SetSafeMode(Value: Boolean);
+begin
+  FSafeMode := Value;
 end;
 
 procedure TInterpreter.Execute(Node: TASTNode);

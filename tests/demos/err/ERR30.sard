@@ -1,0 +1,4 @@
+// ERR30: reading an undefined identifier is an error (no auto-none, no root
+// pollution). Use "?name" to read it safely instead.
+// ERROR: Unknown identifier: ghost
+print(ghost)

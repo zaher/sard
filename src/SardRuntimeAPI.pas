@@ -30,6 +30,12 @@ type
     function GetRoot: TSardValue; virtual; abstract;
     function GetNoAutoCall: Boolean; virtual; abstract;
     procedure SetNoAutoCall(Value: Boolean); virtual; abstract;
+    { SafeMode is set by the "?" safe-read / safe-call operator while it
+      evaluates its operand. In SafeMode an undefined-identifier read yields
+      none instead of raising, and calling a none / non-callable yields none
+      instead of raising. A callable body runs with SafeMode cleared. }
+    function GetSafeMode: Boolean; virtual; abstract;
+    procedure SetSafeMode(Value: Boolean); virtual; abstract;
     function GetScriptDir: string; virtual; abstract;
     procedure SetScriptDir(const Value: string); virtual; abstract;
   public
@@ -57,6 +63,7 @@ type
 
     property Root: TSardValue read GetRoot;
     property NoAutoCall: Boolean read GetNoAutoCall write SetNoAutoCall;
+    property SafeMode: Boolean read GetSafeMode write SetSafeMode;
     property BreakDepth: Integer read GetBreakDepth write SetBreakDepth;
     property ContinueDepth: Integer read GetContinueDepth write SetContinueDepth;
     property ReturnValue: TSardValue read GetReturnValue write SetReturnValue;

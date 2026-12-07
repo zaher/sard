@@ -2,6 +2,10 @@
 // Simple if with condition
 
 x = 5
+score = 95
+a = 5
+b = 3
+condition = true
 
 if (x > 0) {
     print("positive")

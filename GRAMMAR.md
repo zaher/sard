@@ -1586,8 +1586,8 @@ When resolving an identifier:
 1. Look in the current scope's members.
 2. If not found, look in the parent scope.
 3. Continue up the parent chain.
-4. If not found anywhere, the name is auto-created as `none` in the root scope
-   (known discrepancy: this should raise a runtime error; tracked as R-02 in `REVIEW01.md`).
+4. If not found anywhere, **raise a runtime error** `Unknown identifier: <name>`
+   (catchable by `try`/`catch`). Undefined names are never auto-created.
 
 ```sard
 outer = 10;
@@ -1597,7 +1597,31 @@ outer = 10;
     print(inner);   // 20 — found in current
 }
 // print(inner);    // ERROR — inner not visible here
+// print(ghost);    // ERROR: Unknown identifier: ghost
 ```
+
+A name that is **defined but whose value is `none`** reads fine — the error is
+only for names that were never bound anywhere in the scope chain.
+
+#### The `?` safe operator
+
+Prefix `?` makes a read (or call) **safe**: if the name is undefined — or, for a
+call, the callee is `none` / non-callable — it yields `none` instead of raising.
+A real value passes through unchanged, and a callable body runs with safety off,
+so `?` guards only the read/call site, not the function's internals.
+
+```sard
+print(?ghost);        // none — no error, even though ghost is undefined
+f = none;
+print(?f());          // none — safe call: f() is not invoked, yields none
+x = 42;
+print(?x);            // 42 — a real value passes through
+print(?real_fn());    // calls real_fn normally if it is callable
+```
+
+Without `?`, `ghost` (undefined) raises and `f()` (where `f` is `none`) raises
+`Object is not callable`. Use `?` when "missing is fine"; omit it when a missing
+name is a bug you want to catch. Pinned by PASS45 / ERR30 / ERR31.
 
 ### 7.3 Assignment Scoping
 

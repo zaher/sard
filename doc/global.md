@@ -18,9 +18,13 @@ When resolving an identifier, Sard:
 1. Looks in the current scope's members
 2. If not found, looks in the parent scope
 3. Continues up the parent chain
-4. If not found anywhere, the name is auto-created as `none` in the root scope
-   (known discrepancy: `GRAMMAR.md §7.2` says this should raise a runtime error;
-   tracked as R-02 in `REVIEW01.md`)
+4. If not found anywhere, raises a runtime error `Unknown identifier: <name>`
+   (catchable by `try`/`catch`). Undefined names are never auto-created.
+
+A name that is defined but whose value is `none` reads fine. Prefix `?` makes a
+read or call **safe**: an undefined name — or a `none`/non-callable callee —
+yields `none` instead of raising (`?ghost` → `none`, `?f()` → `none` without
+calling). See `GRAMMAR.md §7.2`.
 
 When assigning to a variable, Sard walks up the chain to find the **nearest** definition and updates it. If not found, it creates the variable in the **current** scope.
 

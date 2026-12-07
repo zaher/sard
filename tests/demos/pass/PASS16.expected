@@ -1,0 +1,5 @@
+after-deposit 1000
+after-withdraw 700
+withdraw-too-much false
+balance-unchanged 700
+after-composite 1000
